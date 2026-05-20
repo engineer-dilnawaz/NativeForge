@@ -1,0 +1,3747 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>graphify - graphify-out/graph.html</title>
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: #0f0f1a;
+        color: #e0e0e0;
+        font-family: -apple-system, BlinkMacSystemFont, "SPegoe UI", sans-serif;
+        display: flex;
+        height: 100vh;
+        overflow: hidden;
+      }
+      #graph {
+        flex: 1;
+      }
+      #sidebar {
+        width: 280px;
+        background: #1a1a2e;
+        border-left: 1px solid #2a2a4e;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      #search-wrap {
+        padding: 12px;
+        border-bottom: 1px solid #2a2a4e;
+      }
+      #search {
+        width: 100%;
+        background: #0f0f1a;
+        border: 1px solid #3a3a5e;
+        color: #e0e0e0;
+        padding: 7px 10px;
+        border-radius: 6px;
+        font-size: 13px;
+        outline: none;
+      }
+      #search:focus {
+        border-color: #4e79a7;
+      }
+      #search-results {
+        max-height: 140px;
+        overflow-y: auto;
+        padding: 4px 12px;
+        border-bottom: 1px solid #2a2a4e;
+        display: none;
+      }
+      .search-item {
+        padding: 4px 6px;
+        cursor: pointer;
+        border-radius: 4px;
+        font-size: 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .search-item:hover {
+        background: #2a2a4e;
+      }
+      #info-panel {
+        padding: 14px;
+        border-bottom: 1px solid #2a2a4e;
+        min-height: 140px;
+      }
+      #info-panel h3 {
+        font-size: 13px;
+        color: #aaa;
+        margin-bottom: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      #info-content {
+        font-size: 13px;
+        color: #ccc;
+        line-height: 1.6;
+      }
+      #info-content .field {
+        margin-bottom: 5px;
+      }
+      #info-content .field b {
+        color: #e0e0e0;
+      }
+      #info-content .empty {
+        color: #555;
+        font-style: italic;
+      }
+      .neighbor-link {
+        display: block;
+        padding: 2px 6px;
+        margin: 2px 0;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        border-left: 3px solid #333;
+      }
+      .neighbor-link:hover {
+        background: #2a2a4e;
+      }
+      #neighbors-list {
+        max-height: 160px;
+        overflow-y: auto;
+        margin-top: 4px;
+      }
+      #legend-wrap {
+        flex: 1;
+        overflow-y: auto;
+        padding: 12px;
+      }
+      #legend-wrap h3 {
+        font-size: 13px;
+        color: #aaa;
+        margin-bottom: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 0;
+        cursor: pointer;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      .legend-item:hover {
+        background: #2a2a4e;
+        padding-left: 4px;
+      }
+      .legend-item.dimmed {
+        opacity: 0.35;
+      }
+      .legend-dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+      .legend-label {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .legend-count {
+        color: #666;
+        font-size: 11px;
+      }
+      #stats {
+        padding: 10px 14px;
+        border-top: 1px solid #2a2a4e;
+        font-size: 11px;
+        color: #555;
+      }
+      #legend-controls {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      #legend-controls button {
+        flex: 1;
+        background: #0f0f1a;
+        border: 1px solid #3a3a5e;
+        color: #aaa;
+        padding: 4px 0;
+        border-radius: 4px;
+        font-size: 11px;
+        cursor: pointer;
+      }
+      #legend-controls button:hover {
+        border-color: #4e79a7;
+        color: #e0e0e0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="graph"></div>
+    <div id="sidebar">
+      <div id="search-wrap">
+        <input
+          id="search"
+          type="text"
+          placeholder="Search nodes..."
+          autocomplete="off"
+        />
+        <div id="search-results"></div>
+      </div>
+      <div id="info-panel">
+        <h3>Node Info</h3>
+        <div id="info-content">
+          <span class="empty">Click a node to inspect it</span>
+        </div>
+      </div>
+      <div id="legend-wrap">
+        <h3>Communities</h3>
+        <div id="legend-controls">
+          <button onclick="toggleAllCommunities(false)">Show All</button>
+          <button onclick="toggleAllCommunities(true)">Hide All</button>
+        </div>
+        <div id="legend"></div>
+      </div>
+      <div id="stats">107 nodes &middot; 124 edges &middot; 20 communities</div>
+    </div>
+    <script>
+      const RAW_NODES = [
+        {
+          id: "postcss_config_mjs",
+          label: "postcss.config.mjs",
+          color: {
+            background: "#E15759",
+            border: "#E15759",
+            highlight: { background: "#ffffff", border: "#E15759" },
+          },
+          size: 10.0,
+          font: { size: 0, color: "#ffffff" },
+          title: "postcss.config.mjs",
+          community: 12,
+          community_name: "Root PostCSS Config",
+          source_file: "postcss.config.mjs",
+          file_type: "code",
+          degree: 0,
+        },
+        {
+          id: "next_env_d_ts",
+          label: "next-env.d.ts",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "next-env.d.ts",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "next-env.d.ts",
+          file_type: "code",
+          degree: 3,
+        },
+        {
+          id: "eslint_config_mjs",
+          label: "eslint.config.mjs",
+          color: {
+            background: "#76B7B2",
+            border: "#76B7B2",
+            highlight: { background: "#ffffff", border: "#76B7B2" },
+          },
+          size: 10.0,
+          font: { size: 0, color: "#ffffff" },
+          title: "eslint.config.mjs",
+          community: 13,
+          community_name: "Root ESLint Config",
+          source_file: "eslint.config.mjs",
+          file_type: "code",
+          degree: 0,
+        },
+        {
+          id: "next_config_ts",
+          label: "next.config.ts",
+          color: {
+            background: "#59A14F",
+            border: "#59A14F",
+            highlight: { background: "#ffffff", border: "#59A14F" },
+          },
+          size: 10.0,
+          font: { size: 0, color: "#ffffff" },
+          title: "next.config.ts",
+          community: 14,
+          community_name: "Root Next Config",
+          source_file: "next.config.ts",
+          file_type: "code",
+          degree: 0,
+        },
+        {
+          id: "nativeforge_restore_postcss_config_mjs",
+          label: "postcss.config.mjs",
+          color: {
+            background: "#EDC948",
+            border: "#EDC948",
+            highlight: { background: "#ffffff", border: "#EDC948" },
+          },
+          size: 10.0,
+          font: { size: 0, color: "#ffffff" },
+          title: "postcss.config.mjs",
+          community: 15,
+          community_name: "Restore PostCSS",
+          source_file: "nativeforge-restore/postcss.config.mjs",
+          file_type: "code",
+          degree: 0,
+        },
+        {
+          id: "nativeforge_restore_next_env_d_ts",
+          label: "next-env.d.ts",
+          color: {
+            background: "#B07AA1",
+            border: "#B07AA1",
+            highlight: { background: "#ffffff", border: "#B07AA1" },
+          },
+          size: 10.0,
+          font: { size: 0, color: "#ffffff" },
+          title: "next-env.d.ts",
+          community: 16,
+          community_name: "Restore Route Types",
+          source_file: "nativeforge-restore/next-env.d.ts",
+          file_type: "code",
+          degree: 0,
+        },
+        {
+          id: "nativeforge_restore_eslint_config_mjs",
+          label: "eslint.config.mjs",
+          color: {
+            background: "#FF9DA7",
+            border: "#FF9DA7",
+            highlight: { background: "#ffffff", border: "#FF9DA7" },
+          },
+          size: 10.0,
+          font: { size: 0, color: "#ffffff" },
+          title: "eslint.config.mjs",
+          community: 17,
+          community_name: "Restore ESLint",
+          source_file: "nativeforge-restore/eslint.config.mjs",
+          file_type: "code",
+          degree: 0,
+        },
+        {
+          id: "nativeforge_restore_next_config_ts",
+          label: "next.config.ts",
+          color: {
+            background: "#9C755F",
+            border: "#9C755F",
+            highlight: { background: "#ffffff", border: "#9C755F" },
+          },
+          size: 10.0,
+          font: { size: 0, color: "#ffffff" },
+          title: "next.config.ts",
+          community: 18,
+          community_name: "Restore Next Config",
+          source_file: "nativeforge-restore/next.config.ts",
+          file_type: "code",
+          degree: 0,
+        },
+        {
+          id: "nativeforge_restore_src_app_layout_tsx",
+          label: "layout.tsx",
+          color: {
+            background: "#BAB0AC",
+            border: "#BAB0AC",
+            highlight: { background: "#ffffff", border: "#BAB0AC" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "layout.tsx",
+          community: 9,
+          community_name: "RootLayout Bridge",
+          source_file: "nativeforge-restore/src/app/layout.tsx",
+          file_type: "code",
+          degree: 1,
+        },
+        {
+          id: "app_layout_rootlayout",
+          label: "RootLayout()",
+          color: {
+            background: "#BAB0AC",
+            border: "#BAB0AC",
+            highlight: { background: "#ffffff", border: "#BAB0AC" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "RootLayout()",
+          community: 9,
+          community_name: "RootLayout Bridge",
+          source_file: "nativeforge-restore/src/app/layout.tsx",
+          file_type: "code",
+          degree: 1,
+        },
+        {
+          id: "nativeforge_restore_src_app_page_tsx",
+          label: "page.tsx",
+          color: {
+            background: "#BAB0AC",
+            border: "#BAB0AC",
+            highlight: { background: "#ffffff", border: "#BAB0AC" },
+          },
+          size: 10.0,
+          font: { size: 0, color: "#ffffff" },
+          title: "page.tsx",
+          community: 19,
+          community_name: "Restore App Page",
+          source_file: "nativeforge-restore/src/app/page.tsx",
+          file_type: "code",
+          degree: 0,
+        },
+        {
+          id: "postcss_config_config",
+          label: "PostCSS Config",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "PostCSS Config",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "postcss.config.mjs",
+          file_type: "code",
+          degree: 2,
+        },
+        {
+          id: "postcss_config_tailwindcss_postcss",
+          label: "@tailwindcss/postcss Plugin",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 20.9,
+          font: { size: 12, color: "#ffffff" },
+          title: "@tailwindcss/postcss Plugin",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "postcss.config.mjs",
+          file_type: "code",
+          degree: 4,
+        },
+        {
+          id: "next_env_d_ts_routes_types",
+          label: "Generated Route Types",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Generated Route Types",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "next-env.d.ts",
+          file_type: "code",
+          degree: 2,
+        },
+        {
+          id: "eslint_config_eslintconfig",
+          label: "ESLint Flat Config",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 20.9,
+          font: { size: 12, color: "#ffffff" },
+          title: "ESLint Flat Config",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "eslint.config.mjs",
+          file_type: "code",
+          degree: 4,
+        },
+        {
+          id: "eslint_config_globalignores",
+          label: "ESLint Global Ignores",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "ESLint Global Ignores",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "eslint.config.mjs",
+          file_type: "code",
+          degree: 2,
+        },
+        {
+          id: "next_config_nextconfig",
+          label: "Next.js Config",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "Next.js Config",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "next.config.ts",
+          file_type: "code",
+          degree: 3,
+        },
+        {
+          id: "nativeforge_restore_mirror",
+          label: "nativeforge-restore Config Mirror",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 20.9,
+          font: { size: 12, color: "#ffffff" },
+          title: "nativeforge-restore Config Mirror",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "nativeforge-restore/next.config.ts",
+          file_type: "code",
+          degree: 4,
+        },
+        {
+          id: "layout_rootlayout",
+          label: "RootLayout",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 31.8,
+          font: { size: 12, color: "#ffffff" },
+          title: "RootLayout",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "nativeforge-restore/src/app/layout.tsx",
+          file_type: "code",
+          degree: 8,
+        },
+        {
+          id: "layout_metadata",
+          label: "App Metadata",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "App Metadata",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "nativeforge-restore/src/app/layout.tsx",
+          file_type: "code",
+          degree: 2,
+        },
+        {
+          id: "layout_geistsans",
+          label: "Geist Sans Font Config",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Geist Sans Font Config",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "nativeforge-restore/src/app/layout.tsx",
+          file_type: "code",
+          degree: 2,
+        },
+        {
+          id: "layout_geistmono",
+          label: "Geist Mono Font Config",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Geist Mono Font Config",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "nativeforge-restore/src/app/layout.tsx",
+          file_type: "code",
+          degree: 1,
+        },
+        {
+          id: "layout_globals_css",
+          label: "Global Stylesheet",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Global Stylesheet",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "nativeforge-restore/src/app/layout.tsx",
+          file_type: "code",
+          degree: 1,
+        },
+        {
+          id: "page_home",
+          label: "Home Page",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 40.0,
+          font: { size: 12, color: "#ffffff" },
+          title: "Home Page",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "nativeforge-restore/src/app/page.tsx",
+          file_type: "code",
+          degree: 11,
+        },
+        {
+          id: "page_deploy_cta",
+          label: "Deploy Now CTA",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Deploy Now CTA",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "nativeforge-restore/src/app/page.tsx",
+          file_type: "code",
+          degree: 2,
+        },
+        {
+          id: "page_docs_cta",
+          label: "Documentation CTA",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Documentation CTA",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "nativeforge-restore/src/app/page.tsx",
+          file_type: "code",
+          degree: 2,
+        },
+        {
+          id: "create_next_app_template",
+          label: "Create Next App Starter Template",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Create Next App Starter Template",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "nativeforge-restore/src/app/page.tsx",
+          file_type: "code",
+          degree: 2,
+        },
+        {
+          id: "tailwind_dark_mode",
+          label: "Tailwind Dark Mode Styling",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Tailwind Dark Mode Styling",
+          community: 0,
+          community_name: "Next.js App Toolchain",
+          source_file: "nativeforge-restore/src/app/page.tsx",
+          file_type: "code",
+          degree: 2,
+        },
+        {
+          id: "readme_nativeforge",
+          label: "NativeForge",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "NativeForge",
+          community: 1,
+          community_name: "NativeForge Product Docs",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 3,
+        },
+        {
+          id: "readme_expo_typescript_generator",
+          label: "Expo + TypeScript Project Generator",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Expo + TypeScript Project Generator",
+          community: 1,
+          community_name: "NativeForge Product Docs",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 2,
+        },
+        {
+          id: "readme_nextjs_dashboard",
+          label: "Next.js Dashboard (Repo Root)",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 20.9,
+          font: { size: 12, color: "#ffffff" },
+          title: "Next.js Dashboard (Repo Root)",
+          community: 1,
+          community_name: "NativeForge Product Docs",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 4,
+        },
+        {
+          id: "readme_npm_install",
+          label: "npm install",
+          color: {
+            background: "#FF9DA7",
+            border: "#FF9DA7",
+            highlight: { background: "#ffffff", border: "#FF9DA7" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "npm install",
+          community: 7,
+          community_name: "Dev Commands & Wizard",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "readme_npm_run_dev",
+          label: "npm run dev",
+          color: {
+            background: "#FF9DA7",
+            border: "#FF9DA7",
+            highlight: { background: "#ffffff", border: "#FF9DA7" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "npm run dev",
+          community: 7,
+          community_name: "Dev Commands & Wizard",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 3,
+        },
+        {
+          id: "readme_localhost_3000",
+          label: "http://localhost:3000",
+          color: {
+            background: "#FF9DA7",
+            border: "#FF9DA7",
+            highlight: { background: "#ffffff", border: "#FF9DA7" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "http://localhost:3000",
+          community: 7,
+          community_name: "Dev Commands & Wizard",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 3,
+        },
+        {
+          id: "readme_wizard",
+          label: "Project Generation Wizard",
+          color: {
+            background: "#FF9DA7",
+            border: "#FF9DA7",
+            highlight: { background: "#ffffff", border: "#FF9DA7" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Project Generation Wizard",
+          community: 7,
+          community_name: "Dev Commands & Wizard",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 2,
+        },
+        {
+          id: "readme_zip_downloads",
+          label: "Generated ZIP Downloads",
+          color: {
+            background: "#FF9DA7",
+            border: "#FF9DA7",
+            highlight: { background: "#ffffff", border: "#FF9DA7" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Generated ZIP Downloads",
+          community: 7,
+          community_name: "Dev Commands & Wizard",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "readme_web_subdirectory",
+          label: "web/ Subfolder Workaround",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 20.9,
+          font: { size: 12, color: "#ffffff" },
+          title: "web/ Subfolder Workaround",
+          community: 1,
+          community_name: "NativeForge Product Docs",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 4,
+        },
+        {
+          id: "readme_create_next_app",
+          label: "create-next-app",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "create-next-app",
+          community: 1,
+          community_name: "NativeForge Product Docs",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 2,
+        },
+        {
+          id: "readme_package_json_nativeforge",
+          label: "package.json name nativeforge",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "package.json name nativeforge",
+          community: 1,
+          community_name: "NativeForge Product Docs",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "readme_license",
+          label: "Private / MIT License",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Private / MIT License",
+          community: 1,
+          community_name: "NativeForge Product Docs",
+          source_file: "README.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "agents_nextjs_not_standard",
+          label: "This is NOT the Next.js You Know",
+          color: {
+            background: "#E15759",
+            border: "#E15759",
+            highlight: { background: "#ffffff", border: "#E15759" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "This is NOT the Next.js You Know",
+          community: 2,
+          community_name: "Agent & Claude Rules",
+          source_file: "AGENTS.md",
+          file_type: "document",
+          degree: 3,
+        },
+        {
+          id: "agents_nextjs_breaking_changes",
+          label: "Next.js Breaking Changes",
+          color: {
+            background: "#E15759",
+            border: "#E15759",
+            highlight: { background: "#ffffff", border: "#E15759" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "Next.js Breaking Changes",
+          community: 2,
+          community_name: "Agent & Claude Rules",
+          source_file: "AGENTS.md",
+          file_type: "document",
+          degree: 3,
+        },
+        {
+          id: "agents_node_modules_next_docs",
+          label: "node_modules/next/dist/docs/ Guide",
+          color: {
+            background: "#E15759",
+            border: "#E15759",
+            highlight: { background: "#ffffff", border: "#E15759" },
+          },
+          size: 20.9,
+          font: { size: 12, color: "#ffffff" },
+          title: "node_modules/next/dist/docs/ Guide",
+          community: 2,
+          community_name: "Agent & Claude Rules",
+          source_file: "AGENTS.md",
+          file_type: "document",
+          degree: 4,
+        },
+        {
+          id: "agents_deprecation_notices",
+          label: "Deprecation Notices",
+          color: {
+            background: "#E15759",
+            border: "#E15759",
+            highlight: { background: "#ffffff", border: "#E15759" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Deprecation Notices",
+          community: 2,
+          community_name: "Agent & Claude Rules",
+          source_file: "AGENTS.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "claude_agents_md_reference",
+          label: "@AGENTS.md Reference",
+          color: {
+            background: "#E15759",
+            border: "#E15759",
+            highlight: { background: "#ffffff", border: "#E15759" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "@AGENTS.md Reference",
+          community: 2,
+          community_name: "Agent & Claude Rules",
+          source_file: "CLAUDE.md",
+          file_type: "document",
+          degree: 2,
+        },
+        {
+          id: "restore_readme_nextjs_project",
+          label: "Next.js Project (create-next-app)",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 26.4,
+          font: { size: 12, color: "#ffffff" },
+          title: "Next.js Project (create-next-app)",
+          community: 1,
+          community_name: "NativeForge Product Docs",
+          source_file: "nativeforge-restore/README.md",
+          file_type: "document",
+          degree: 6,
+        },
+        {
+          id: "restore_readme_create_next_app",
+          label: "create-next-app Bootstrap",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "create-next-app Bootstrap",
+          community: 1,
+          community_name: "NativeForge Product Docs",
+          source_file: "nativeforge-restore/README.md",
+          file_type: "document",
+          degree: 2,
+        },
+        {
+          id: "restore_readme_npm_run_dev",
+          label: "npm run dev",
+          color: {
+            background: "#FF9DA7",
+            border: "#FF9DA7",
+            highlight: { background: "#ffffff", border: "#FF9DA7" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "npm run dev",
+          community: 7,
+          community_name: "Dev Commands & Wizard",
+          source_file: "nativeforge-restore/README.md",
+          file_type: "document",
+          degree: 2,
+        },
+        {
+          id: "restore_readme_localhost_3000",
+          label: "http://localhost:3000",
+          color: {
+            background: "#FF9DA7",
+            border: "#FF9DA7",
+            highlight: { background: "#ffffff", border: "#FF9DA7" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "http://localhost:3000",
+          community: 7,
+          community_name: "Dev Commands & Wizard",
+          source_file: "nativeforge-restore/README.md",
+          file_type: "document",
+          degree: 3,
+        },
+        {
+          id: "restore_readme_app_page_tsx",
+          label: "app/page.tsx",
+          color: {
+            background: "#FF9DA7",
+            border: "#FF9DA7",
+            highlight: { background: "#ffffff", border: "#FF9DA7" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "app/page.tsx",
+          community: 7,
+          community_name: "Dev Commands & Wizard",
+          source_file: "nativeforge-restore/README.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "restore_readme_next_font",
+          label: "next/font",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "next/font",
+          community: 10,
+          community_name: "Geist Font Docs",
+          source_file: "nativeforge-restore/README.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "restore_readme_geist_font",
+          label: "Geist Font Family",
+          color: {
+            background: "#4E79A7",
+            border: "#4E79A7",
+            highlight: { background: "#ffffff", border: "#4E79A7" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Geist Font Family",
+          community: 10,
+          community_name: "Geist Font Docs",
+          source_file: "nativeforge-restore/README.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "restore_readme_vercel",
+          label: "Vercel Platform",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Vercel Platform",
+          community: 11,
+          community_name: "Vercel Deployment Docs",
+          source_file: "nativeforge-restore/README.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "restore_readme_nextjs_docs",
+          label: "Next.js Documentation",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Next.js Documentation",
+          community: 1,
+          community_name: "NativeForge Product Docs",
+          source_file: "nativeforge-restore/README.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "restore_readme_deployment_docs",
+          label: "Next.js Deployment Documentation",
+          color: {
+            background: "#F28E2B",
+            border: "#F28E2B",
+            highlight: { background: "#ffffff", border: "#F28E2B" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Next.js Deployment Documentation",
+          community: 11,
+          community_name: "Vercel Deployment Docs",
+          source_file: "nativeforge-restore/README.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "restore_agents_nextjs_not_standard",
+          label: "This is NOT the Next.js You Know",
+          color: {
+            background: "#E15759",
+            border: "#E15759",
+            highlight: { background: "#ffffff", border: "#E15759" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "This is NOT the Next.js You Know",
+          community: 2,
+          community_name: "Agent & Claude Rules",
+          source_file: "nativeforge-restore/AGENTS.md",
+          file_type: "document",
+          degree: 3,
+        },
+        {
+          id: "restore_agents_nextjs_breaking_changes",
+          label: "Next.js Breaking Changes",
+          color: {
+            background: "#E15759",
+            border: "#E15759",
+            highlight: { background: "#ffffff", border: "#E15759" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "Next.js Breaking Changes",
+          community: 2,
+          community_name: "Agent & Claude Rules",
+          source_file: "nativeforge-restore/AGENTS.md",
+          file_type: "document",
+          degree: 3,
+        },
+        {
+          id: "restore_agents_node_modules_next_docs",
+          label: "node_modules/next/dist/docs/ Guide",
+          color: {
+            background: "#E15759",
+            border: "#E15759",
+            highlight: { background: "#ffffff", border: "#E15759" },
+          },
+          size: 20.9,
+          font: { size: 12, color: "#ffffff" },
+          title: "node_modules/next/dist/docs/ Guide",
+          community: 2,
+          community_name: "Agent & Claude Rules",
+          source_file: "nativeforge-restore/AGENTS.md",
+          file_type: "document",
+          degree: 4,
+        },
+        {
+          id: "restore_agents_deprecation_notices",
+          label: "Deprecation Notices",
+          color: {
+            background: "#E15759",
+            border: "#E15759",
+            highlight: { background: "#ffffff", border: "#E15759" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Deprecation Notices",
+          community: 2,
+          community_name: "Agent & Claude Rules",
+          source_file: "nativeforge-restore/AGENTS.md",
+          file_type: "document",
+          degree: 1,
+        },
+        {
+          id: "restore_claude_agents_md_reference",
+          label: "@AGENTS.md Reference",
+          color: {
+            background: "#E15759",
+            border: "#E15759",
+            highlight: { background: "#ffffff", border: "#E15759" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "@AGENTS.md Reference",
+          community: 2,
+          community_name: "Agent & Claude Rules",
+          source_file: "nativeforge-restore/CLAUDE.md",
+          file_type: "document",
+          degree: 2,
+        },
+        {
+          id: "file_document_icon",
+          label: "Document File Icon",
+          color: {
+            background: "#76B7B2",
+            border: "#76B7B2",
+            highlight: { background: "#ffffff", border: "#76B7B2" },
+          },
+          size: 31.8,
+          font: { size: 12, color: "#ffffff" },
+          title: "Document File Icon",
+          community: 3,
+          community_name: "Document Icon Asset",
+          source_file: "nativeforge-restore/public/file.svg",
+          file_type: "image",
+          degree: 8,
+        },
+        {
+          id: "file_folded_corner_page",
+          label: "Folded Corner Page Shape",
+          color: {
+            background: "#76B7B2",
+            border: "#76B7B2",
+            highlight: { background: "#ffffff", border: "#76B7B2" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Folded Corner Page Shape",
+          community: 3,
+          community_name: "Document Icon Asset",
+          source_file: "nativeforge-restore/public/file.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "file_text_line_bars",
+          label: "Text Content Line Bars",
+          color: {
+            background: "#76B7B2",
+            border: "#76B7B2",
+            highlight: { background: "#ffffff", border: "#76B7B2" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Text Content Line Bars",
+          community: 3,
+          community_name: "Document Icon Asset",
+          source_file: "nativeforge-restore/public/file.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "file_gray_monochrome_styling",
+          label: "Gray Monochrome Styling (#666)",
+          color: {
+            background: "#76B7B2",
+            border: "#76B7B2",
+            highlight: { background: "#ffffff", border: "#76B7B2" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Gray Monochrome Styling (#666)",
+          community: 3,
+          community_name: "Document Icon Asset",
+          source_file: "nativeforge-restore/public/file.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "file_compact_16px_icon",
+          label: "Compact 16\u00d716 Icon Viewport",
+          color: {
+            background: "#76B7B2",
+            border: "#76B7B2",
+            highlight: { background: "#ffffff", border: "#76B7B2" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Compact 16\u00d716 Icon Viewport",
+          community: 3,
+          community_name: "Document Icon Asset",
+          source_file: "nativeforge-restore/public/file.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "file_public_static_asset",
+          label: "Public Static Web Asset",
+          color: {
+            background: "#76B7B2",
+            border: "#76B7B2",
+            highlight: { background: "#ffffff", border: "#76B7B2" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Public Static Web Asset",
+          community: 3,
+          community_name: "Document Icon Asset",
+          source_file: "nativeforge-restore/public/file.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "file_source_code_metaphor",
+          label: "Source Code File Metaphor",
+          color: {
+            background: "#76B7B2",
+            border: "#76B7B2",
+            highlight: { background: "#ffffff", border: "#76B7B2" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "Source Code File Metaphor",
+          community: 3,
+          community_name: "Document Icon Asset",
+          source_file: "nativeforge-restore/public/file.svg",
+          file_type: "image",
+          degree: 3,
+        },
+        {
+          id: "file_code_editing_onboarding",
+          label: "Code Editing Onboarding CTA",
+          color: {
+            background: "#76B7B2",
+            border: "#76B7B2",
+            highlight: { background: "#ffffff", border: "#76B7B2" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Code Editing Onboarding CTA",
+          community: 3,
+          community_name: "Document Icon Asset",
+          source_file: "nativeforge-restore/public/file.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "file_nextjs_starter_boilerplate",
+          label: "Next.js create-next-app Starter Asset",
+          color: {
+            background: "#76B7B2",
+            border: "#76B7B2",
+            highlight: { background: "#ffffff", border: "#76B7B2" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Next.js create-next-app Starter Asset",
+          community: 3,
+          community_name: "Document Icon Asset",
+          source_file: "nativeforge-restore/public/file.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "file_nativeforge_web_dashboard",
+          label: "NativeForge Web Dashboard",
+          color: {
+            background: "#76B7B2",
+            border: "#76B7B2",
+            highlight: { background: "#ffffff", border: "#76B7B2" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "NativeForge Web Dashboard",
+          community: 3,
+          community_name: "Document Icon Asset",
+          source_file: "nativeforge-restore/public/file.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "vercel_vercel_logomark",
+          label: "Vercel Logomark",
+          color: {
+            background: "#59A14F",
+            border: "#59A14F",
+            highlight: { background: "#ffffff", border: "#59A14F" },
+          },
+          size: 26.4,
+          font: { size: 12, color: "#ffffff" },
+          title: "Vercel Logomark",
+          community: 4,
+          community_name: "Vercel Brand SVG",
+          source_file: "nativeforge-restore/public/vercel.svg",
+          file_type: "image",
+          degree: 6,
+        },
+        {
+          id: "vercel_public_static_asset",
+          label: "vercel.svg Public Static Asset",
+          color: {
+            background: "#59A14F",
+            border: "#59A14F",
+            highlight: { background: "#ffffff", border: "#59A14F" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "vercel.svg Public Static Asset",
+          community: 4,
+          community_name: "Vercel Brand SVG",
+          source_file: "nativeforge-restore/public/vercel.svg",
+          file_type: "image",
+          degree: 3,
+        },
+        {
+          id: "vercel_upward_triangle",
+          label: "Upward-Pointing Triangle Geometry",
+          color: {
+            background: "#59A14F",
+            border: "#59A14F",
+            highlight: { background: "#ffffff", border: "#59A14F" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Upward-Pointing Triangle Geometry",
+          community: 4,
+          community_name: "Vercel Brand SVG",
+          source_file: "nativeforge-restore/public/vercel.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "vercel_white_path_fill",
+          label: "White Path Fill (#fff)",
+          color: {
+            background: "#59A14F",
+            border: "#59A14F",
+            highlight: { background: "#ffffff", border: "#59A14F" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "White Path Fill (#fff)",
+          community: 4,
+          community_name: "Vercel Brand SVG",
+          source_file: "nativeforge-restore/public/vercel.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "vercel_svg_viewbox_1155x1000",
+          label: "SVG ViewBox 1155\u00d71000",
+          color: {
+            background: "#59A14F",
+            border: "#59A14F",
+            highlight: { background: "#ffffff", border: "#59A14F" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "SVG ViewBox 1155\u00d71000",
+          community: 4,
+          community_name: "Vercel Brand SVG",
+          source_file: "nativeforge-restore/public/vercel.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "vercel_single_path_composition",
+          label: "Single-Path Minimal Composition",
+          color: {
+            background: "#59A14F",
+            border: "#59A14F",
+            highlight: { background: "#ffffff", border: "#59A14F" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Single-Path Minimal Composition",
+          community: 4,
+          community_name: "Vercel Brand SVG",
+          source_file: "nativeforge-restore/public/vercel.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "vercel_brand_identity",
+          label: "Vercel Brand Identity",
+          color: {
+            background: "#59A14F",
+            border: "#59A14F",
+            highlight: { background: "#ffffff", border: "#59A14F" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Vercel Brand Identity",
+          community: 4,
+          community_name: "Vercel Brand SVG",
+          source_file: "nativeforge-restore/public/vercel.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "vercel_deployment_platform",
+          label: "Vercel Deployment Platform",
+          color: {
+            background: "#59A14F",
+            border: "#59A14F",
+            highlight: { background: "#ffffff", border: "#59A14F" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "Vercel Deployment Platform",
+          community: 4,
+          community_name: "Vercel Brand SVG",
+          source_file: "nativeforge-restore/public/vercel.svg",
+          file_type: "image",
+          degree: 3,
+        },
+        {
+          id: "vercel_deploy_now_cta_icon",
+          label: "Deploy Now CTA Icon",
+          color: {
+            background: "#59A14F",
+            border: "#59A14F",
+            highlight: { background: "#ffffff", border: "#59A14F" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Deploy Now CTA Icon",
+          community: 4,
+          community_name: "Vercel Brand SVG",
+          source_file: "nativeforge-restore/public/vercel.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "vercel_dark_mode_invert_pattern",
+          label: "Dark Mode Invert Pattern",
+          color: {
+            background: "#59A14F",
+            border: "#59A14F",
+            highlight: { background: "#ffffff", border: "#59A14F" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Dark Mode Invert Pattern",
+          community: 4,
+          community_name: "Vercel Brand SVG",
+          source_file: "nativeforge-restore/public/vercel.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "next_next_js_brand",
+          label: "Next.js Brand Identity",
+          color: {
+            background: "#EDC948",
+            border: "#EDC948",
+            highlight: { background: "#ffffff", border: "#EDC948" },
+          },
+          size: 20.9,
+          font: { size: 12, color: "#ffffff" },
+          title: "Next.js Brand Identity",
+          community: 5,
+          community_name: "Next.js Logo SVG",
+          source_file: "nativeforge-restore/public/next.svg",
+          file_type: "image",
+          degree: 4,
+        },
+        {
+          id: "next_svg_asset",
+          label: "next.svg Static Asset",
+          color: {
+            background: "#EDC948",
+            border: "#EDC948",
+            highlight: { background: "#ffffff", border: "#EDC948" },
+          },
+          size: 23.6,
+          font: { size: 12, color: "#ffffff" },
+          title: "next.svg Static Asset",
+          community: 5,
+          community_name: "Next.js Logo SVG",
+          source_file: "nativeforge-restore/public/next.svg",
+          file_type: "image",
+          degree: 5,
+        },
+        {
+          id: "next_horizontal_wordmark",
+          label: "NEXT Horizontal Wordmark",
+          color: {
+            background: "#EDC948",
+            border: "#EDC948",
+            highlight: { background: "#ffffff", border: "#EDC948" },
+          },
+          size: 26.4,
+          font: { size: 12, color: "#ffffff" },
+          title: "NEXT Horizontal Wordmark",
+          community: 5,
+          community_name: "Next.js Logo SVG",
+          source_file: "nativeforge-restore/public/next.svg",
+          file_type: "image",
+          degree: 6,
+        },
+        {
+          id: "next_n_logomark",
+          label: "N Logomark with Diagonal Chevron",
+          color: {
+            background: "#EDC948",
+            border: "#EDC948",
+            highlight: { background: "#ffffff", border: "#EDC948" },
+          },
+          size: 20.9,
+          font: { size: 12, color: "#ffffff" },
+          title: "N Logomark with Diagonal Chevron",
+          community: 5,
+          community_name: "Next.js Logo SVG",
+          source_file: "nativeforge-restore/public/next.svg",
+          file_type: "image",
+          degree: 4,
+        },
+        {
+          id: "next_stylized_x_glyph",
+          label: "Stylized X Letterform",
+          color: {
+            background: "#EDC948",
+            border: "#EDC948",
+            highlight: { background: "#ffffff", border: "#EDC948" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Stylized X Letterform",
+          community: 5,
+          community_name: "Next.js Logo SVG",
+          source_file: "nativeforge-restore/public/next.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "next_js_micro_label",
+          label: "JS Micro Label",
+          color: {
+            background: "#EDC948",
+            border: "#EDC948",
+            highlight: { background: "#ffffff", border: "#EDC948" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "JS Micro Label",
+          community: 5,
+          community_name: "Next.js Logo SVG",
+          source_file: "nativeforge-restore/public/next.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "next_path_based_typography",
+          label: "Path-Based Typography (No text Elements)",
+          color: {
+            background: "#EDC948",
+            border: "#EDC948",
+            highlight: { background: "#ffffff", border: "#EDC948" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "Path-Based Typography (No text Elements)",
+          community: 5,
+          community_name: "Next.js Logo SVG",
+          source_file: "nativeforge-restore/public/next.svg",
+          file_type: "image",
+          degree: 3,
+        },
+        {
+          id: "next_monochrome_black_fill",
+          label: "Monochrome Black Fill (#000)",
+          color: {
+            background: "#EDC948",
+            border: "#EDC948",
+            highlight: { background: "#ffffff", border: "#EDC948" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "Monochrome Black Fill (#000)",
+          community: 5,
+          community_name: "Next.js Logo SVG",
+          source_file: "nativeforge-restore/public/next.svg",
+          file_type: "image",
+          degree: 3,
+        },
+        {
+          id: "next_viewbox_394x80",
+          label: "394\u00d780 Viewport",
+          color: {
+            background: "#EDC948",
+            border: "#EDC948",
+            highlight: { background: "#ffffff", border: "#EDC948" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "394\u00d780 Viewport",
+          community: 5,
+          community_name: "Next.js Logo SVG",
+          source_file: "nativeforge-restore/public/next.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "next_public_static_asset",
+          label: "Public Folder Static Asset",
+          color: {
+            background: "#EDC948",
+            border: "#EDC948",
+            highlight: { background: "#ffffff", border: "#EDC948" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Public Folder Static Asset",
+          community: 5,
+          community_name: "Next.js Logo SVG",
+          source_file: "nativeforge-restore/public/next.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "globe_svg_icon",
+          label: "Globe SVG Icon",
+          color: {
+            background: "#B07AA1",
+            border: "#B07AA1",
+            highlight: { background: "#ffffff", border: "#B07AA1" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "Globe SVG Icon",
+          community: 6,
+          community_name: "Globe Icon SVG",
+          source_file: "nativeforge-restore/public/globe.svg",
+          file_type: "image",
+          degree: 3,
+        },
+        {
+          id: "globe_viewbox_16x16",
+          label: "16\u00d716 View Box",
+          color: {
+            background: "#B07AA1",
+            border: "#B07AA1",
+            highlight: { background: "#ffffff", border: "#B07AA1" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "16\u00d716 View Box",
+          community: 6,
+          community_name: "Globe Icon SVG",
+          source_file: "nativeforge-restore/public/globe.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "globe_clip_group",
+          label: "Clipped Graphics Group",
+          color: {
+            background: "#B07AA1",
+            border: "#B07AA1",
+            highlight: { background: "#ffffff", border: "#B07AA1" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "Clipped Graphics Group",
+          community: 6,
+          community_name: "Globe Icon SVG",
+          source_file: "nativeforge-restore/public/globe.svg",
+          file_type: "image",
+          degree: 3,
+        },
+        {
+          id: "globe_wireframe_path",
+          label: "Globe Wireframe Path",
+          color: {
+            background: "#B07AA1",
+            border: "#B07AA1",
+            highlight: { background: "#ffffff", border: "#B07AA1" },
+          },
+          size: 20.9,
+          font: { size: 12, color: "#ffffff" },
+          title: "Globe Wireframe Path",
+          community: 6,
+          community_name: "Globe Icon SVG",
+          source_file: "nativeforge-restore/public/globe.svg",
+          file_type: "image",
+          degree: 4,
+        },
+        {
+          id: "globe_clip_path_def",
+          label: "Clip Path Definition",
+          color: {
+            background: "#B07AA1",
+            border: "#B07AA1",
+            highlight: { background: "#ffffff", border: "#B07AA1" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Clip Path Definition",
+          community: 6,
+          community_name: "Globe Icon SVG",
+          source_file: "nativeforge-restore/public/globe.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "globe_gray_fill",
+          label: "Neutral Gray Fill (#666)",
+          color: {
+            background: "#B07AA1",
+            border: "#B07AA1",
+            highlight: { background: "#ffffff", border: "#B07AA1" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Neutral Gray Fill (#666)",
+          community: 6,
+          community_name: "Globe Icon SVG",
+          source_file: "nativeforge-restore/public/globe.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "globe_evenodd_fill_rule",
+          label: "Even-Odd Fill Rule",
+          color: {
+            background: "#B07AA1",
+            border: "#B07AA1",
+            highlight: { background: "#ffffff", border: "#B07AA1" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Even-Odd Fill Rule",
+          community: 6,
+          community_name: "Globe Icon SVG",
+          source_file: "nativeforge-restore/public/globe.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "globe_meridians_parallels",
+          label: "Meridians and Parallels Pattern",
+          color: {
+            background: "#B07AA1",
+            border: "#B07AA1",
+            highlight: { background: "#ffffff", border: "#B07AA1" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Meridians and Parallels Pattern",
+          community: 6,
+          community_name: "Globe Icon SVG",
+          source_file: "nativeforge-restore/public/globe.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "globe_public_static_asset",
+          label: "Public Static Asset",
+          color: {
+            background: "#B07AA1",
+            border: "#B07AA1",
+            highlight: { background: "#ffffff", border: "#B07AA1" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Public Static Asset",
+          community: 6,
+          community_name: "Globe Icon SVG",
+          source_file: "nativeforge-restore/public/globe.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "window_window_icon",
+          label: "Window Icon",
+          color: {
+            background: "#9C755F",
+            border: "#9C755F",
+            highlight: { background: "#ffffff", border: "#9C755F" },
+          },
+          size: 31.8,
+          font: { size: 12, color: "#ffffff" },
+          title: "Window Icon",
+          community: 8,
+          community_name: "Window Icon SVG",
+          source_file: "nativeforge-restore/public/window.svg",
+          file_type: "image",
+          degree: 8,
+        },
+        {
+          id: "window_outer_frame",
+          label: "Outer Window Frame",
+          color: {
+            background: "#9C755F",
+            border: "#9C755F",
+            highlight: { background: "#ffffff", border: "#9C755F" },
+          },
+          size: 18.2,
+          font: { size: 12, color: "#ffffff" },
+          title: "Outer Window Frame",
+          community: 8,
+          community_name: "Window Icon SVG",
+          source_file: "nativeforge-restore/public/window.svg",
+          file_type: "image",
+          degree: 3,
+        },
+        {
+          id: "window_inner_content_pane",
+          label: "Inner Content Pane",
+          color: {
+            background: "#9C755F",
+            border: "#9C755F",
+            highlight: { background: "#ffffff", border: "#9C755F" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Inner Content Pane",
+          community: 8,
+          community_name: "Window Icon SVG",
+          source_file: "nativeforge-restore/public/window.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "window_chrome_control_dots",
+          label: "Window Chrome Control Dots",
+          color: {
+            background: "#9C755F",
+            border: "#9C755F",
+            highlight: { background: "#ffffff", border: "#9C755F" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Window Chrome Control Dots",
+          community: 8,
+          community_name: "Window Icon SVG",
+          source_file: "nativeforge-restore/public/window.svg",
+          file_type: "image",
+          degree: 2,
+        },
+        {
+          id: "window_viewbox_16x16",
+          label: "16x16 ViewBox",
+          color: {
+            background: "#9C755F",
+            border: "#9C755F",
+            highlight: { background: "#ffffff", border: "#9C755F" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "16x16 ViewBox",
+          community: 8,
+          community_name: "Window Icon SVG",
+          source_file: "nativeforge-restore/public/window.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "window_gray_fill_666",
+          label: "#666 Gray Fill",
+          color: {
+            background: "#9C755F",
+            border: "#9C755F",
+            highlight: { background: "#ffffff", border: "#9C755F" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "#666 Gray Fill",
+          community: 8,
+          community_name: "Window Icon SVG",
+          source_file: "nativeforge-restore/public/window.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "window_evenodd_fill_rule",
+          label: "Even-Odd Fill Rule",
+          color: {
+            background: "#9C755F",
+            border: "#9C755F",
+            highlight: { background: "#ffffff", border: "#9C755F" },
+          },
+          size: 12.7,
+          font: { size: 0, color: "#ffffff" },
+          title: "Even-Odd Fill Rule",
+          community: 8,
+          community_name: "Window Icon SVG",
+          source_file: "nativeforge-restore/public/window.svg",
+          file_type: "image",
+          degree: 1,
+        },
+        {
+          id: "window_public_static_asset",
+          label: "Public Static Asset",
+          color: {
+            background: "#9C755F",
+            border: "#9C755F",
+            highlight: { background: "#ffffff", border: "#9C755F" },
+          },
+          size: 15.5,
+          font: { size: 12, color: "#ffffff" },
+          title: "Public Static Asset",
+          community: 8,
+          community_name: "Window Icon SVG",
+          source_file: "nativeforge-restore/public/window.svg",
+          file_type: "image",
+          degree: 2,
+        },
+      ];
+      const RAW_EDGES = [
+        {
+          from: "next_env_d_ts",
+          to: "eslint_config_globalignores",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_env_d_ts",
+          to: "next_env_d_ts_routes_types",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_env_d_ts",
+          to: "nativeforge_restore_mirror",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "nativeforge_restore_src_app_layout_tsx",
+          to: "app_layout_rootlayout",
+          label: "contains",
+          title: "contains [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "postcss_config_config",
+          to: "postcss_config_tailwindcss_postcss",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "postcss_config_config",
+          to: "nativeforge_restore_mirror",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "postcss_config_tailwindcss_postcss",
+          to: "layout_rootlayout",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "postcss_config_tailwindcss_postcss",
+          to: "page_home",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "postcss_config_tailwindcss_postcss",
+          to: "layout_globals_css",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "next_env_d_ts_routes_types",
+          to: "page_home",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [AMBIGUOUS]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "AMBIGUOUS",
+        },
+        {
+          from: "eslint_config_eslintconfig",
+          to: "eslint_config_globalignores",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "eslint_config_eslintconfig",
+          to: "nativeforge_restore_mirror",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "eslint_config_eslintconfig",
+          to: "layout_rootlayout",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "eslint_config_eslintconfig",
+          to: "page_home",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "next_config_nextconfig",
+          to: "nativeforge_restore_mirror",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "next_config_nextconfig",
+          to: "layout_rootlayout",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "next_config_nextconfig",
+          to: "page_home",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "layout_rootlayout",
+          to: "layout_geistsans",
+          label: "shares_data_with",
+          title: "shares_data_with [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "layout_rootlayout",
+          to: "layout_geistmono",
+          label: "shares_data_with",
+          title: "shares_data_with [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "layout_rootlayout",
+          to: "page_home",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "layout_rootlayout",
+          to: "layout_metadata",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "layout_rootlayout",
+          to: "tailwind_dark_mode",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "layout_metadata",
+          to: "create_next_app_template",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "layout_geistsans",
+          to: "page_home",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "page_home",
+          to: "create_next_app_template",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "page_home",
+          to: "page_deploy_cta",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "page_home",
+          to: "page_docs_cta",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "page_home",
+          to: "tailwind_dark_mode",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "page_home",
+          to: "window_public_static_asset",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "page_deploy_cta",
+          to: "page_docs_cta",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "readme_nativeforge",
+          to: "readme_expo_typescript_generator",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "readme_nativeforge",
+          to: "readme_nextjs_dashboard",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "readme_nativeforge",
+          to: "readme_license",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "readme_expo_typescript_generator",
+          to: "restore_readme_nextjs_project",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [AMBIGUOUS]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "AMBIGUOUS",
+        },
+        {
+          from: "readme_nextjs_dashboard",
+          to: "readme_web_subdirectory",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "readme_nextjs_dashboard",
+          to: "restore_readme_nextjs_project",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "readme_nextjs_dashboard",
+          to: "agents_node_modules_next_docs",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "readme_npm_install",
+          to: "readme_npm_run_dev",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "readme_npm_run_dev",
+          to: "readme_localhost_3000",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "readme_npm_run_dev",
+          to: "restore_readme_npm_run_dev",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "readme_localhost_3000",
+          to: "readme_wizard",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "readme_localhost_3000",
+          to: "restore_readme_localhost_3000",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "readme_wizard",
+          to: "readme_zip_downloads",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "readme_web_subdirectory",
+          to: "readme_create_next_app",
+          label: "rationale_for",
+          title: "rationale_for [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "readme_web_subdirectory",
+          to: "readme_package_json_nativeforge",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "readme_web_subdirectory",
+          to: "restore_readme_nextjs_project",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "readme_create_next_app",
+          to: "restore_readme_create_next_app",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "agents_nextjs_not_standard",
+          to: "agents_nextjs_breaking_changes",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "agents_nextjs_not_standard",
+          to: "claude_agents_md_reference",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "agents_nextjs_not_standard",
+          to: "restore_agents_nextjs_not_standard",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "agents_nextjs_breaking_changes",
+          to: "agents_node_modules_next_docs",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "agents_nextjs_breaking_changes",
+          to: "restore_agents_nextjs_breaking_changes",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "agents_node_modules_next_docs",
+          to: "agents_deprecation_notices",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "agents_node_modules_next_docs",
+          to: "restore_agents_node_modules_next_docs",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "claude_agents_md_reference",
+          to: "restore_claude_agents_md_reference",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "restore_readme_nextjs_project",
+          to: "restore_readme_create_next_app",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "restore_readme_nextjs_project",
+          to: "restore_readme_nextjs_docs",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "restore_readme_nextjs_project",
+          to: "restore_agents_node_modules_next_docs",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "restore_readme_npm_run_dev",
+          to: "restore_readme_localhost_3000",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "restore_readme_localhost_3000",
+          to: "restore_readme_app_page_tsx",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "restore_readme_next_font",
+          to: "restore_readme_geist_font",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "restore_readme_vercel",
+          to: "restore_readme_deployment_docs",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "restore_agents_nextjs_not_standard",
+          to: "restore_agents_nextjs_breaking_changes",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "restore_agents_nextjs_not_standard",
+          to: "restore_claude_agents_md_reference",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "restore_agents_nextjs_breaking_changes",
+          to: "restore_agents_node_modules_next_docs",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "restore_agents_node_modules_next_docs",
+          to: "restore_agents_deprecation_notices",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "file_document_icon",
+          to: "file_folded_corner_page",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "file_document_icon",
+          to: "file_text_line_bars",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "file_document_icon",
+          to: "file_gray_monochrome_styling",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "file_document_icon",
+          to: "file_compact_16px_icon",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "file_document_icon",
+          to: "file_public_static_asset",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "file_document_icon",
+          to: "file_source_code_metaphor",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "file_document_icon",
+          to: "file_code_editing_onboarding",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "file_document_icon",
+          to: "file_nextjs_starter_boilerplate",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "file_text_line_bars",
+          to: "file_source_code_metaphor",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "file_public_static_asset",
+          to: "file_nativeforge_web_dashboard",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "file_source_code_metaphor",
+          to: "file_code_editing_onboarding",
+          label: "rationale_for",
+          title: "rationale_for [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "file_nextjs_starter_boilerplate",
+          to: "file_nativeforge_web_dashboard",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "vercel_vercel_logomark",
+          to: "vercel_public_static_asset",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "vercel_vercel_logomark",
+          to: "vercel_upward_triangle",
+          label: "implements",
+          title: "implements [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "vercel_vercel_logomark",
+          to: "vercel_single_path_composition",
+          label: "implements",
+          title: "implements [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "vercel_vercel_logomark",
+          to: "vercel_brand_identity",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "vercel_vercel_logomark",
+          to: "vercel_deployment_platform",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "vercel_vercel_logomark",
+          to: "window_window_icon",
+          label: "semantically_similar_to",
+          title: "semantically_similar_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "vercel_public_static_asset",
+          to: "vercel_svg_viewbox_1155x1000",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "vercel_public_static_asset",
+          to: "vercel_deploy_now_cta_icon",
+          label: "references",
+          title: "references [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "vercel_upward_triangle",
+          to: "vercel_white_path_fill",
+          label: "shares_data_with",
+          title: "shares_data_with [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "vercel_white_path_fill",
+          to: "vercel_dark_mode_invert_pattern",
+          label: "rationale_for",
+          title: "rationale_for [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "vercel_brand_identity",
+          to: "vercel_deployment_platform",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "vercel_deployment_platform",
+          to: "vercel_deploy_now_cta_icon",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "next_next_js_brand",
+          to: "next_svg_asset",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_next_js_brand",
+          to: "next_horizontal_wordmark",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_next_js_brand",
+          to: "next_n_logomark",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_next_js_brand",
+          to: "next_js_micro_label",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_svg_asset",
+          to: "next_public_static_asset",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "next_svg_asset",
+          to: "next_viewbox_394x80",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_svg_asset",
+          to: "next_path_based_typography",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_svg_asset",
+          to: "next_monochrome_black_fill",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_horizontal_wordmark",
+          to: "next_stylized_x_glyph",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_horizontal_wordmark",
+          to: "next_path_based_typography",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_horizontal_wordmark",
+          to: "next_monochrome_black_fill",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_horizontal_wordmark",
+          to: "next_n_logomark",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_horizontal_wordmark",
+          to: "next_js_micro_label",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "next_n_logomark",
+          to: "next_path_based_typography",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "next_n_logomark",
+          to: "next_monochrome_black_fill",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "globe_svg_icon",
+          to: "globe_viewbox_16x16",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "globe_svg_icon",
+          to: "globe_clip_group",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "globe_svg_icon",
+          to: "globe_public_static_asset",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "globe_viewbox_16x16",
+          to: "globe_clip_path_def",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "globe_clip_group",
+          to: "globe_wireframe_path",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "globe_clip_group",
+          to: "globe_clip_path_def",
+          label: "references",
+          title: "references [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "globe_wireframe_path",
+          to: "globe_gray_fill",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "globe_wireframe_path",
+          to: "globe_evenodd_fill_rule",
+          label: "implements",
+          title: "implements [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "globe_wireframe_path",
+          to: "globe_meridians_parallels",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "globe_meridians_parallels",
+          to: "globe_public_static_asset",
+          label: "rationale_for",
+          title: "rationale_for [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "window_window_icon",
+          to: "window_outer_frame",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "window_window_icon",
+          to: "window_inner_content_pane",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "window_window_icon",
+          to: "window_chrome_control_dots",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "window_window_icon",
+          to: "window_gray_fill_666",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "window_window_icon",
+          to: "window_evenodd_fill_rule",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "window_window_icon",
+          to: "window_viewbox_16x16",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "window_window_icon",
+          to: "window_public_static_asset",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [INFERRED]",
+          dashes: true,
+          width: 1,
+          color: { opacity: 0.35 },
+          confidence: "INFERRED",
+        },
+        {
+          from: "window_outer_frame",
+          to: "window_inner_content_pane",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+        {
+          from: "window_outer_frame",
+          to: "window_chrome_control_dots",
+          label: "conceptually_related_to",
+          title: "conceptually_related_to [EXTRACTED]",
+          dashes: false,
+          width: 2,
+          color: { opacity: 0.7 },
+          confidence: "EXTRACTED",
+        },
+      ];
+      const LEGEND = [
+        { cid: 0, color: "#4E79A7", label: "Next.js App Toolchain", count: 18 },
+        {
+          cid: 1,
+          color: "#F28E2B",
+          label: "NativeForge Product Docs",
+          count: 10,
+        },
+        {
+          cid: 2,
+          color: "#E15759",
+          label: "Agent &amp; Claude Rules",
+          count: 10,
+        },
+        { cid: 3, color: "#76B7B2", label: "Document Icon Asset", count: 10 },
+        { cid: 4, color: "#59A14F", label: "Vercel Brand SVG", count: 10 },
+        { cid: 5, color: "#EDC948", label: "Next.js Logo SVG", count: 10 },
+        { cid: 6, color: "#B07AA1", label: "Globe Icon SVG", count: 9 },
+        {
+          cid: 7,
+          color: "#FF9DA7",
+          label: "Dev Commands &amp; Wizard",
+          count: 8,
+        },
+        { cid: 8, color: "#9C755F", label: "Window Icon SVG", count: 8 },
+        { cid: 9, color: "#BAB0AC", label: "RootLayout Bridge", count: 2 },
+        { cid: 10, color: "#4E79A7", label: "Geist Font Docs", count: 2 },
+        {
+          cid: 11,
+          color: "#F28E2B",
+          label: "Vercel Deployment Docs",
+          count: 2,
+        },
+        { cid: 12, color: "#E15759", label: "Root PostCSS Config", count: 1 },
+        { cid: 13, color: "#76B7B2", label: "Root ESLint Config", count: 1 },
+        { cid: 14, color: "#59A14F", label: "Root Next Config", count: 1 },
+        { cid: 15, color: "#EDC948", label: "Restore PostCSS", count: 1 },
+        { cid: 16, color: "#B07AA1", label: "Restore Route Types", count: 1 },
+        { cid: 17, color: "#FF9DA7", label: "Restore ESLint", count: 1 },
+        { cid: 18, color: "#9C755F", label: "Restore Next Config", count: 1 },
+        { cid: 19, color: "#BAB0AC", label: "Restore App Page", count: 1 },
+      ];
+
+      // HTML-escape helper — prevents XSS when injecting graph data into innerHTML
+      function esc(s) {
+        return String(s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      // Build vis datasets
+      const nodesDS = new vis.DataSet(
+        RAW_NODES.map((n) => ({
+          id: n.id,
+          label: n.label,
+          color: n.color,
+          size: n.size,
+          font: n.font,
+          title: n.title,
+          _community: n.community,
+          _community_name: n.community_name,
+          _source_file: n.source_file,
+          _file_type: n.file_type,
+          _degree: n.degree,
+        })),
+      );
+
+      const edgesDS = new vis.DataSet(
+        RAW_EDGES.map((e, i) => ({
+          id: i,
+          from: e.from,
+          to: e.to,
+          label: "",
+          title: e.title,
+          dashes: e.dashes,
+          width: e.width,
+          color: e.color,
+          arrows: { to: { enabled: true, scaleFactor: 0.5 } },
+        })),
+      );
+
+      const container = document.getElementById("graph");
+      const network = new vis.Network(
+        container,
+        { nodes: nodesDS, edges: edgesDS },
+        {
+          physics: {
+            enabled: true,
+            solver: "forceAtlas2Based",
+            forceAtlas2Based: {
+              gravitationalConstant: -60,
+              centralGravity: 0.005,
+              springLength: 120,
+              springConstant: 0.08,
+              damping: 0.4,
+              avoidOverlap: 0.8,
+            },
+            stabilization: { iterations: 200, fit: true },
+          },
+          interaction: {
+            hover: true,
+            tooltipDelay: 100,
+            hideEdgesOnDrag: true,
+            navigationButtons: false,
+            keyboard: false,
+          },
+          nodes: { shape: "dot", borderWidth: 1.5 },
+          edges: {
+            smooth: { type: "continuous", roundness: 0.2 },
+            selectionWidth: 3,
+          },
+        },
+      );
+
+      network.once("stabilizationIterationsDone", () => {
+        network.setOptions({ physics: { enabled: false } });
+      });
+
+      function showInfo(nodeId) {
+        const n = nodesDS.get(nodeId);
+        if (!n) return;
+        const neighborIds = network.getConnectedNodes(nodeId);
+        const neighborItems = neighborIds
+          .map((nid) => {
+            const nb = nodesDS.get(nid);
+            const color = nb ? nb.color.background : "#555";
+            return `<span class="neighbor-link" style="border-left-color:${esc(color)}" onclick="focusNode(${JSON.stringify(nid)})">${esc(nb ? nb.label : nid)}</span>`;
+          })
+          .join("");
+        document.getElementById("info-content").innerHTML = `
+    <div class="field"><b>${esc(n.label)}</b></div>
+    <div class="field">Type: ${esc(n._file_type || "unknown")}</div>
+    <div class="field">Community: ${esc(n._community_name)}</div>
+    <div class="field">Source: ${esc(n._source_file || "-")}</div>
+    <div class="field">Degree: ${n._degree}</div>
+    ${neighborIds.length ? `<div class="field" style="margin-top:8px;color:#aaa;font-size:11px">Neighbors (${neighborIds.length})</div><div id="neighbors-list">${neighborItems}</div>` : ""}
+  `;
+      }
+
+      function focusNode(nodeId) {
+        network.focus(nodeId, { scale: 1.4, animation: true });
+        network.selectNodes([nodeId]);
+        showInfo(nodeId);
+      }
+
+      // Track hovered node — hover detection is more reliable than click params
+      let hoveredNodeId = null;
+      network.on("hoverNode", (params) => {
+        hoveredNodeId = params.node;
+        container.style.cursor = "pointer";
+      });
+      network.on("blurNode", () => {
+        hoveredNodeId = null;
+        container.style.cursor = "default";
+      });
+      container.addEventListener("click", () => {
+        if (hoveredNodeId !== null) {
+          showInfo(hoveredNodeId);
+          network.selectNodes([hoveredNodeId]);
+        }
+      });
+      network.on("click", (params) => {
+        if (params.nodes.length > 0) {
+          showInfo(params.nodes[0]);
+        } else if (hoveredNodeId === null) {
+          document.getElementById("info-content").innerHTML =
+            '<span class="empty">Click a node to inspect it</span>';
+        }
+      });
+
+      const searchInput = document.getElementById("search");
+      const searchResults = document.getElementById("search-results");
+      searchInput.addEventListener("input", () => {
+        const q = searchInput.value.toLowerCase().trim();
+        searchResults.innerHTML = "";
+        if (!q) {
+          searchResults.style.display = "none";
+          return;
+        }
+        const matches = RAW_NODES.filter((n) =>
+          n.label.toLowerCase().includes(q),
+        ).slice(0, 20);
+        if (!matches.length) {
+          searchResults.style.display = "none";
+          return;
+        }
+        searchResults.style.display = "block";
+        matches.forEach((n) => {
+          const el = document.createElement("div");
+          el.className = "search-item";
+          el.textContent = n.label;
+          el.style.borderLeft = `3px solid ${n.color.background}`;
+          el.style.paddingLeft = "8px";
+          el.onclick = () => {
+            network.focus(n.id, { scale: 1.5, animation: true });
+            network.selectNodes([n.id]);
+            showInfo(n.id);
+            searchResults.style.display = "none";
+            searchInput.value = "";
+          };
+          searchResults.appendChild(el);
+        });
+      });
+      document.addEventListener("click", (e) => {
+        if (!searchResults.contains(e.target) && e.target !== searchInput)
+          searchResults.style.display = "none";
+      });
+
+      const hiddenCommunities = new Set();
+
+      function toggleAllCommunities(hide) {
+        document.querySelectorAll(".legend-item").forEach((item) => {
+          hide ? item.classList.add("dimmed") : item.classList.remove("dimmed");
+        });
+        LEGEND.forEach((c) => {
+          if (hide) hiddenCommunities.add(c.cid);
+          else hiddenCommunities.delete(c.cid);
+        });
+        const updates = RAW_NODES.map((n) => ({ id: n.id, hidden: hide }));
+        nodesDS.update(updates);
+      }
+
+      const legendEl = document.getElementById("legend");
+      LEGEND.forEach((c) => {
+        const item = document.createElement("div");
+        item.className = "legend-item";
+        item.innerHTML = `<div class="legend-dot" style="background:${c.color}"></div>
+    <span class="legend-label">${c.label}</span>
+    <span class="legend-count">${c.count}</span>`;
+        item.onclick = () => {
+          if (hiddenCommunities.has(c.cid)) {
+            hiddenCommunities.delete(c.cid);
+            item.classList.remove("dimmed");
+          } else {
+            hiddenCommunities.add(c.cid);
+            item.classList.add("dimmed");
+          }
+          const updates = RAW_NODES.filter((n) => n.community === c.cid).map(
+            (n) => ({ id: n.id, hidden: hiddenCommunities.has(c.cid) }),
+          );
+          nodesDS.update(updates);
+        };
+        legendEl.appendChild(item);
+      });
+    </script>
+    <script>
+      // Render hyperedges as shaded regions
+      const hyperedges = [
+        {
+          id: "nextjs_toolchain_configs",
+          label: "Next.js Toolchain Configuration Set",
+          nodes: [
+            "postcss_config_config",
+            "next_config_nextconfig",
+            "eslint_config_eslintconfig",
+            "next_env_d_ts",
+          ],
+          relation: "participate_in",
+          confidence: "INFERRED",
+          confidence_score: 0.85,
+          source_file: "postcss.config.mjs",
+        },
+        {
+          id: "app_router_shell",
+          label: "App Router Shell",
+          nodes: [
+            "layout_rootlayout",
+            "layout_metadata",
+            "layout_geistsans",
+            "layout_geistmono",
+            "layout_globals_css",
+            "page_home",
+          ],
+          relation: "form",
+          confidence: "INFERRED",
+          confidence_score: 0.9,
+          source_file: "nativeforge-restore/src/app/layout.tsx",
+        },
+        {
+          id: "tailwind_styling_stack",
+          label: "Tailwind CSS Styling Stack",
+          nodes: [
+            "postcss_config_tailwindcss_postcss",
+            "layout_globals_css",
+            "layout_rootlayout",
+            "page_home",
+            "tailwind_dark_mode",
+          ],
+          relation: "participate_in",
+          confidence: "INFERRED",
+          confidence_score: 0.8,
+          source_file: "postcss.config.mjs",
+        },
+        {
+          id: "nativeforge_dev_workflow",
+          label: "NativeForge Development Workflow",
+          nodes: [
+            "readme_nativeforge",
+            "readme_npm_install",
+            "readme_npm_run_dev",
+            "readme_localhost_3000",
+            "readme_wizard",
+            "readme_zip_downloads",
+          ],
+          relation: "participate_in",
+          confidence: "EXTRACTED",
+          confidence_score: 1.0,
+          source_file: "README.md",
+        },
+        {
+          id: "nextjs_agent_guidance",
+          label: "Next.js Agent Guidance Rules",
+          nodes: [
+            "agents_nextjs_not_standard",
+            "agents_nextjs_breaking_changes",
+            "agents_node_modules_next_docs",
+            "agents_deprecation_notices",
+            "claude_agents_md_reference",
+          ],
+          relation: "form",
+          confidence: "EXTRACTED",
+          confidence_score: 1.0,
+          source_file: "AGENTS.md",
+        },
+        {
+          id: "restore_nextjs_bootstrap_stack",
+          label: "Restored Next.js Bootstrap Stack",
+          nodes: [
+            "restore_readme_nextjs_project",
+            "restore_readme_create_next_app",
+            "restore_readme_app_page_tsx",
+            "restore_readme_next_font",
+            "restore_readme_geist_font",
+          ],
+          relation: "participate_in",
+          confidence: "EXTRACTED",
+          confidence_score: 0.9,
+          source_file: "nativeforge-restore/README.md",
+        },
+        {
+          id: "file_document_visual_composition",
+          label: "Document Icon Visual Composition",
+          nodes: [
+            "file_document_icon",
+            "file_folded_corner_page",
+            "file_text_line_bars",
+            "file_gray_monochrome_styling",
+            "file_compact_16px_icon",
+          ],
+          relation: "form",
+          confidence: "EXTRACTED",
+          confidence_score: 1.0,
+          source_file: "nativeforge-restore/public/file.svg",
+        },
+        {
+          id: "vercel_logomark_visual_structure",
+          label: "Vercel Logomark Visual Structure",
+          nodes: [
+            "vercel_vercel_logomark",
+            "vercel_upward_triangle",
+            "vercel_white_path_fill",
+            "vercel_svg_viewbox_1155x1000",
+            "vercel_single_path_composition",
+          ],
+          relation: "form",
+          confidence: "EXTRACTED",
+          confidence_score: 1.0,
+          source_file: "nativeforge-restore/public/vercel.svg",
+        },
+        {
+          id: "next_complete_logo_composition",
+          label: "Next.js Complete Logo Composition",
+          nodes: [
+            "next_n_logomark",
+            "next_horizontal_wordmark",
+            "next_js_micro_label",
+            "next_stylized_x_glyph",
+            "next_monochrome_black_fill",
+          ],
+          relation: "form",
+          confidence: "EXTRACTED",
+          confidence_score: 1.0,
+          source_file: "nativeforge-restore/public/next.svg",
+        },
+        {
+          id: "globe_icon_composition",
+          label: "Globe Icon Visual Composition",
+          nodes: [
+            "globe_svg_icon",
+            "globe_clip_group",
+            "globe_wireframe_path",
+            "globe_clip_path_def",
+          ],
+          relation: "form",
+          confidence: "EXTRACTED",
+          confidence_score: 1.0,
+          source_file: "nativeforge-restore/public/globe.svg",
+        },
+        {
+          id: "window_icon_visual_components",
+          label: "Window Icon Visual Components",
+          nodes: [
+            "window_outer_frame",
+            "window_inner_content_pane",
+            "window_chrome_control_dots",
+            "window_gray_fill_666",
+          ],
+          relation: "participate_in",
+          confidence: "EXTRACTED",
+          confidence_score: 1.0,
+          source_file: "nativeforge-restore/public/window.svg",
+        },
+        {
+          id: "nextjs_starter_public_icons",
+          label: "Next.js Starter Public Icons",
+          nodes: [
+            "window_window_icon",
+            "file_file_icon",
+            "globe_globe_icon",
+            "next_nextjs_logo",
+            "vercel_vercel_logomark",
+          ],
+          relation: "form",
+          confidence: "INFERRED",
+          confidence_score: 0.85,
+          source_file: "nativeforge-restore/public/window.svg",
+        },
+      ];
+      // afterDrawing passes ctx already transformed to network coordinate space.
+      // Draw node positions raw — no manual pan/zoom/DPR math needed.
+      network.on("afterDrawing", function (ctx) {
+        hyperedges.forEach((h) => {
+          const positions = h.nodes
+            .map((nid) => network.getPositions([nid])[nid])
+            .filter((p) => p !== undefined);
+          if (positions.length < 2) return;
+          ctx.save();
+          ctx.globalAlpha = 0.12;
+          ctx.fillStyle = "#6366f1";
+          ctx.strokeStyle = "#6366f1";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          // Centroid and expanded hull in network coordinates
+          const cx = positions.reduce((s, p) => s + p.x, 0) / positions.length;
+          const cy = positions.reduce((s, p) => s + p.y, 0) / positions.length;
+          const expanded = positions.map((p) => ({
+            x: cx + (p.x - cx) * 1.15,
+            y: cy + (p.y - cy) * 1.15,
+          }));
+          ctx.moveTo(expanded[0].x, expanded[0].y);
+          expanded.slice(1).forEach((p) => ctx.lineTo(p.x, p.y));
+          ctx.closePath();
+          ctx.fill();
+          ctx.globalAlpha = 0.4;
+          ctx.stroke();
+          // Label
+          ctx.globalAlpha = 0.8;
+          ctx.fillStyle = "#4f46e5";
+          ctx.font = "bold 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(h.label, cx, cy - 5);
+          ctx.restore();
+        });
+      });
+    </script>
+  </body>
+</html>
