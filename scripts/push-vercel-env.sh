@@ -32,8 +32,18 @@ for name in "${VARS[@]}"; do
     echo "Skip $name (empty or placeholder in .env.local)"
     continue
   fi
-  echo "Adding $name to Production + Preview..."
-  printf '%s' "$value" | npx vercel@latest env add "$name" production preview --force
+  add_env() {
+    local target="$1"
+    echo "Adding $name → $target..."
+    if [[ "$name" == "SUPABASE_SERVICE_ROLE_KEY" ]]; then
+      npx vercel@latest env add "$name" "$target" --value "$value" --force --yes --sensitive
+    else
+      npx vercel@latest env add "$name" "$target" --value "$value" --force --yes
+    fi
+  }
+  add_env production
+  # Preview requires a git branch; use main (matches default branch on GitHub).
+  add_env preview main
 done
 
 echo "Done. Redeploy: npx vercel --prod"
