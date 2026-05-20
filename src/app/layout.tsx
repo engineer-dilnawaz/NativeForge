@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import { DM_Sans, Fraunces, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -38,6 +39,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <SiteShell>{children}</SiteShell>
+        <Analytics />
       </body>
     </html>
   );
