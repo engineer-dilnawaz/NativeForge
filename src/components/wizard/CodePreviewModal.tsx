@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
 
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import {
-  Dialog,
-  DialogContent,
-} from "@/components/ui/dialog";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   CODE_FONTS,
   CODE_THEMES,
@@ -24,8 +29,7 @@ import { formatCodePreview } from "@/lib/format-code-preview";
 import { cn } from "@/lib/utils";
 
 const SyntaxHighlighter = dynamic(
-  () =>
-    import("react-syntax-highlighter").then((m) => m.Prism),
+  () => import("react-syntax-highlighter").then((m) => m.Prism),
   {
     ssr: false,
     loading: () => (
@@ -77,33 +81,41 @@ function ToolbarSelect({
   options: readonly { id: string; label: string }[];
 }) {
   return (
-    <label className="flex items-center gap-2 text-[11px] text-white/55">
-      <span className="shrink-0">{label}</span>
-      <select
+    <div className="flex items-center gap-2">
+      <Label className="shrink-0 text-[11px] font-normal text-white/55">
+        {label}
+      </Label>
+      <Select
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-7 max-w-[10.5rem] cursor-pointer truncate rounded-md border border-white/10 bg-white/5 px-2 font-mono text-[11px] text-white/90 outline-none transition-colors hover:bg-white/10 focus:border-white/25 focus:ring-1 focus:ring-white/20"
+        onValueChange={(v) => {
+          if (v != null) onChange(String(v));
+        }}
       >
-        {options.map((o) => (
-          <option key={o.id} value={o.id} className="bg-neutral-900 text-white">
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
+        <SelectTrigger
+          size="sm"
+          className="squircle h-7 w-[10.5rem] border-white/15 bg-white/10 font-mono text-[11px] text-white/90 hover:bg-white/15 focus-visible:border-white/40 focus-visible:ring-white/20 data-placeholder:text-white/50"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="font-mono text-xs">
+          {options.map((o) => (
+            <SelectItem key={o.id} value={o.id}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 
 export function CodePreviewModal({ open, filePath, content, onClose }: Props) {
-  const [themeId, setThemeId] = useState<CodeThemeId>("vscDarkPlus");
-  const [fontId, setFontId] = useState<CodeFontId>("system");
-  const [displayCode, setDisplayCode] = useState(content);
-  const [formatting, setFormatting] = useState(false);
-
-  useEffect(() => {
-    setThemeId(loadCodeTheme());
-    setFontId(loadCodeFont());
-  }, []);
+  const [themeId, setThemeId] = useState<CodeThemeId>(() => loadCodeTheme());
+  const [fontId, setFontId] = useState<CodeFontId>(() => loadCodeFont());
+  const [formatted, setFormatted] = useState<{
+    key: string;
+    code: string;
+  } | null>(null);
 
   useEffect(() => {
     saveCodeTheme(themeId);
@@ -113,25 +125,26 @@ export function CodePreviewModal({ open, filePath, content, onClose }: Props) {
     saveCodeFont(fontId);
   }, [fontId]);
 
+  const formatKey = open && filePath ? `${filePath}:${content}` : null;
+
   useEffect(() => {
-    if (!open || !filePath) {
-      setDisplayCode(content);
-      return;
-    }
+    if (!formatKey || !filePath) return;
 
     let cancelled = false;
-    setFormatting(true);
-    void formatCodePreview(content, filePath).then((formatted) => {
+    void formatCodePreview(content, filePath).then((code) => {
       if (!cancelled) {
-        setDisplayCode(formatted);
-        setFormatting(false);
+        setFormatted({ key: formatKey, code });
       }
     });
 
     return () => {
       cancelled = true;
     };
-  }, [open, content, filePath]);
+  }, [formatKey, content, filePath]);
+
+  const displayCode =
+    !formatKey || formatted?.key !== formatKey ? content : formatted.code;
+  const formatting = formatKey !== null && formatted?.key !== formatKey;
 
   const theme = getCodeTheme(themeId);
   const font = getCodeFont(fontId);
@@ -148,17 +161,12 @@ export function CodePreviewModal({ open, filePath, content, onClose }: Props) {
       <DialogContent
         showCloseButton={false}
         className={cn(
-          "flex h-[min(88vh,840px)] w-[min(94vw,62rem)] max-w-[min(94vw,62rem)] flex-col gap-0 overflow-hidden p-0",
-          "rounded-2xl border border-black/25 bg-transparent shadow-2xl ring-0 sm:max-w-[min(94vw,62rem)]",
+          "flex h-[min(88vh,840px)] w-[min(94vw,62rem)] max-w-[min(94vw,62rem)] flex-col gap-0 overflow-hidden bg-transparent p-0 sm:max-w-[min(94vw,62rem)]",
         )}
       >
-        <div
-          className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl"
-          style={{ boxShadow: "0 25px 80px rgba(0,0,0,0.45)" }}
-        >
-          {/* macOS title bar */}
+        <div className="squircle-xl flex min-h-0 flex-1 flex-col overflow-hidden bg-popover">
           <div
-            className="flex h-11 shrink-0 items-center gap-3 border-b border-black/20 px-4"
+            className="flex h-11 shrink-0 items-center gap-3 px-4"
             style={{ backgroundColor: theme.titleBar }}
           >
             <div className="flex shrink-0 items-center gap-2" aria-hidden>
@@ -167,10 +175,10 @@ export function CodePreviewModal({ open, filePath, content, onClose }: Props) {
                 title="Close"
                 aria-label="Close preview"
                 onClick={onClose}
-                className="size-3 rounded-full bg-[#ff5f57] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.12)] transition-transform hover:scale-110"
+                className="size-3 rounded-full bg-[#ff5f57] transition-transform hover:scale-110"
               />
-              <span className="size-3 rounded-full bg-[#febc2e] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]" />
-              <span className="size-3 rounded-full bg-[#28c840] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]" />
+              <span className="size-3 rounded-full bg-[#febc2e]" />
+              <span className="size-3 rounded-full bg-[#28c840]" />
             </div>
 
             <div className="min-w-0 flex-1 text-center">
@@ -187,9 +195,8 @@ export function CodePreviewModal({ open, filePath, content, onClose }: Props) {
             <div className="w-[52px] shrink-0" aria-hidden />
           </div>
 
-          {/* Toolbar — theme & font (persisted per machine) */}
           <div
-            className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-black/15 px-4 py-2"
+            className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2"
             style={{ backgroundColor: theme.titleBar }}
           >
             <ToolbarSelect
@@ -209,7 +216,6 @@ export function CodePreviewModal({ open, filePath, content, onClose }: Props) {
             </span>
           </div>
 
-          {/* Editor surface */}
           <div
             className="code-preview-editor relative min-h-0 flex-1 overflow-hidden"
             style={{
@@ -219,7 +225,7 @@ export function CodePreviewModal({ open, filePath, content, onClose }: Props) {
           >
             {formatting ? (
               <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/25 backdrop-blur-[1px]">
-                <span className="rounded-lg border border-white/10 bg-black/50 px-3 py-1.5 font-mono text-xs text-white/85">
+                <span className="squircle bg-black/50 px-3 py-1.5 font-mono text-xs text-white/85">
                   Formatting with Prettier…
                 </span>
               </div>
@@ -252,7 +258,6 @@ export function CodePreviewModal({ open, filePath, content, onClose }: Props) {
                   paddingTop: "1.25rem",
                   paddingBottom: "1.25rem",
                   minWidth: "3.5rem",
-                  borderRight: "1px solid rgba(255,255,255,0.06)",
                 }}
                 lineNumberStyle={{
                   minWidth: "2.5em",

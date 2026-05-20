@@ -85,7 +85,7 @@ NAME="$(node -p "require('./package.json').name")"
 TMP="$(mktemp -d)"
 echo "Scaffolding native projects (may take a minute)…"
 cd "$TMP"
-npx @react-native-community/cli@latest init "$NAME" --skip-install --pm npm --version 0.76.9
+npx @react-native-community/cli@latest init "$NAME" --skip-install --pm npm --version 0.85.3
 cp -R "$TMP/$NAME/android" "$TMP/$NAME/ios" "$ROOT/"
 cd "$ROOT"
 rm -rf "$TMP"

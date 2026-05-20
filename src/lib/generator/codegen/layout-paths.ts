@@ -41,13 +41,13 @@ export function resolveLayoutPaths(config: GenerationConfig): LayoutPaths {
   const root = isCli ? "src/" : "";
   const arch = config.architecture;
 
-  let constantsTheme = join(root, "constants/theme.ts");
+  const constantsTheme = join(root, "constants/theme.ts");
   let sharedProfileForm = join(root, "components/ProfileForm.tsx");
   let sessionModule = join(root, "lib/session/session.tsx");
   let tasksStore = join(root, "models/tasksStore.ts");
   const atomicPlaceholders: string[] = [];
-  let hooksIndex = join(root, "hooks/index.ts");
-  let typesIndex = join(root, "types/index.ts");
+  const hooksIndex = join(root, "hooks/index.ts");
+  const typesIndex = join(root, "types/index.ts");
 
   if (arch === "feature-based") {
     sessionModule = join(root, "features/session/session.tsx");

@@ -18,12 +18,12 @@ import {
   getGeneratedTextFileContents,
   getProjectPreview,
 } from "@/lib/generator/preview";
-
 type Props = {
   config: GenerationConfig;
+  stepKey?: number;
 };
 
-export function ProjectPreview({ config }: Props) {
+export function ProjectPreview({ config, stepKey = 0 }: Props) {
   const [openFile, setOpenFile] = useState<string | null>(null);
   const preview = useMemo(() => getProjectPreview(config), [config]);
   const filesByPath = useMemo(
@@ -37,12 +37,12 @@ export function ProjectPreview({ config }: Props) {
 
   return (
     <>
-      <Card>
+      <Card className="micro-lift surface-raised">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">Live preview</CardTitle>
+          <CardTitle className="font-display text-base">Your project</CardTitle>
           <CardDescription>
-            Updates as you change options — this is what the ZIP will contain.
-            Click a file to view its source.
+            <span className="font-mono text-foreground">{preview.slug}/</span>
+            {" — "}updates as you configure. Click a file to inspect source.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -52,17 +52,23 @@ export function ProjectPreview({ config }: Props) {
             </Badge>
             <Badge variant="secondary">{preview.template}</Badge>
             <Badge variant="secondary">{preview.architecture}</Badge>
-            <Badge>{preview.fileCount} files</Badge>
+            <Badge key={preview.fileCount} className="file-count-pulse">
+              {preview.fileCount} files
+            </Badge>
           </div>
 
           <div className="text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">{preview.slug}/</span>
             {preview.topLevelFolders.length > 0 ? (
-              <span> — {preview.topLevelFolders.join(", ")}</span>
-            ) : null}
+              <span>{preview.topLevelFolders.join(" · ")}</span>
+            ) : (
+              <span>Root scaffold</span>
+            )}
           </div>
 
-          <div className="squircle-lg max-h-80 min-h-[280px] overflow-auto bg-surface-sunken p-3">
+          <div
+            key={stepKey}
+            className="wizard-blueprint squircle-lg max-h-[min(28rem,50vh)] min-h-[320px] overflow-auto p-4 animate-step-in"
+          >
             <PreviewFileTree
               slug={preview.slug}
               nodes={preview.tree}
@@ -74,8 +80,11 @@ export function ProjectPreview({ config }: Props) {
           {preview.runtime === "rn-cli" ? (
             <p className="text-[10px] leading-relaxed text-muted-foreground">
               <code className="font-mono text-foreground">android/</code> and{" "}
-              <code className="font-mono text-foreground">ios/</code> appear after you run{" "}
-              <code className="font-mono text-foreground">./scripts/bootstrap-native.sh</code>{" "}
+              <code className="font-mono text-foreground">ios/</code> appear after
+              you run{" "}
+              <code className="font-mono text-foreground">
+                ./scripts/bootstrap-native.sh
+              </code>{" "}
               (not inside the ZIP).
             </p>
           ) : null}

@@ -62,7 +62,7 @@ function TreeNode({
       <li>
         <button
           type="button"
-          className="flex w-full items-center gap-1 rounded px-1 py-0.5 text-left hover:bg-muted/60"
+          className="squircle flex w-full items-center gap-1 px-1.5 py-0.5 text-left transition-all duration-200 hover:bg-accent-muted hover:translate-x-0.5"
           style={{ paddingLeft }}
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
@@ -72,7 +72,7 @@ function TreeNode({
           ) : (
             <ChevronRightIcon className="size-3 shrink-0 opacity-60" />
           )}
-          <FolderIcon className="size-3 shrink-0 text-amber-600/80 dark:text-amber-500/80" />
+          <FolderIcon className="size-3 shrink-0 text-primary/80" />
           <span>{node.name}/</span>
         </button>
         {open ? (
@@ -95,12 +95,12 @@ function TreeNode({
   if (isBootstrapNative) {
     return (
       <li
-        className="flex items-center gap-1 px-1 py-0.5 text-muted-foreground/70"
+        className="flex items-center gap-1 px-1.5 py-0.5 text-muted-foreground/70"
         style={{ paddingLeft }}
         title="Added when you run ./scripts/bootstrap-native.sh (not in ZIP)"
       >
         <span className="inline-block w-3 shrink-0" />
-        <FolderIcon className="size-3 shrink-0 text-amber-600/50" />
+        <FolderIcon className="size-3 shrink-0 text-primary/40" />
         <span>{node.name}</span>
       </li>
     );
@@ -109,7 +109,7 @@ function TreeNode({
   if (isBinaryFile) {
     return (
       <li
-        className="flex items-center gap-1 px-1 py-0.5 text-muted-foreground/60"
+        className="flex items-center gap-1 px-1.5 py-0.5 text-muted-foreground/60"
         style={{ paddingLeft }}
         title="Binary file — not previewable"
       >
@@ -125,14 +125,14 @@ function TreeNode({
       <button
         type="button"
         className={cn(
-          "flex w-full items-center gap-1 rounded px-1 py-0.5 text-left",
-          "text-foreground hover:bg-primary/10 hover:text-primary",
+          "squircle flex w-full items-center gap-1 px-1.5 py-0.5 text-left transition-colors",
+          "text-foreground transition-all duration-200 hover:translate-x-0.5 hover:bg-accent-muted hover:text-primary",
         )}
         style={{ paddingLeft }}
         onClick={() => onSelectFile(node.path)}
       >
         <span className="inline-block w-3 shrink-0" />
-        <FileIcon className="size-3 shrink-0 text-blue-500/80" />
+        <FileIcon className="size-3 shrink-0 text-primary" />
         <span>{node.name}</span>
       </button>
     </li>

@@ -1,4 +1,9 @@
-import { generateProjectZip, normalizePayload, wizardPayloadSchema } from "@/lib/generator";
+import { recordAnalyticsEvent } from "@/lib/analytics/record";
+import {
+  generateProjectZip,
+  normalizePayload,
+  wizardPayloadSchema,
+} from "@/lib/generator";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -28,6 +33,21 @@ export async function POST(req: Request) {
   const config = normalizePayload(parsed.data);
   const buf = await generateProjectZip(config);
   const zipBytes = new Uint8Array(buf);
+
+  const sessionId =
+    req.headers.get("x-analytics-session")?.trim() || "unknown";
+  void recordAnalyticsEvent({
+    event_type: "download_success",
+    session_id: sessionId,
+    path: "/wizard",
+    metadata: {
+      slug: config.slug,
+      runtime: config.runtime,
+      template: config.template,
+      architecture: config.architecture,
+      package_manager: config.packageManager,
+    },
+  });
 
   return new NextResponse(zipBytes, {
     status: 200,

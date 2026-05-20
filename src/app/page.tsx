@@ -27,12 +27,12 @@ export default function Home() {
     <main className="flex flex-1 flex-col">
       <section className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center gap-12 px-4 py-16 sm:px-6 sm:py-24">
         <div
-          className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full bg-accent-subtle blur-3xl"
+          className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full bg-accent-subtle blur-3xl animate-shimmer"
           aria-hidden
         />
 
         <div className="max-w-2xl animate-rise">
-          <p className="mb-4 text-sm font-medium tracking-wide text-primary uppercase">
+          <p className="mb-4 text-sm font-medium tracking-wide text-muted-foreground uppercase">
             Expo & React Native CLI
           </p>
           <h1 className="font-display text-4xl leading-[1.08] font-semibold tracking-tight sm:text-5xl lg:text-[3.25rem]">
@@ -49,11 +49,11 @@ export default function Home() {
               href="/wizard"
               className={cn(
                 buttonVariants({ variant: "default", size: "lg" }),
-                "squircle-lg gap-2 px-5",
+                "group squircle-lg micro-interactive gap-2 px-5",
               )}
             >
               Start generator
-              <ArrowRightIcon className="size-4" />
+              <ArrowRightIcon className="size-4 transition-transform duration-300 group-hover:translate-x-1" />
             </Link>
             <span className="text-sm text-muted-foreground">
               No account · ZIP download
@@ -66,13 +66,13 @@ export default function Home() {
             <li
               key={item.title}
               className={cn(
-                "squircle-lg surface-sunken flex flex-col gap-3 p-5",
+                "squircle-lg micro-lift surface-sunken flex flex-col gap-3 p-5",
                 i === 0 && "animate-rise-delay-1",
                 i === 1 && "animate-rise-delay-2",
                 i === 2 && "animate-rise-delay-3",
               )}
             >
-              <span className="squircle flex size-10 items-center justify-center bg-accent-muted text-primary">
+              <span className="squircle flex size-10 items-center justify-center bg-accent-muted text-primary transition-transform duration-300 group-hover:scale-105">
                 <item.icon className="size-5" aria-hidden />
               </span>
               <h2 className="font-display text-base font-semibold">

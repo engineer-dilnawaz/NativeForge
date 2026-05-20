@@ -1,34 +1,39 @@
 import type { GenerationConfig } from "./types";
 
+/** Pinned for generated projects — keep in sync with npm / Expo SDK releases. */
+export const GENERATOR_REACT_VERSION = "19.2.6";
+export const GENERATOR_REACT_NATIVE_VERSION = "0.85.3";
+export const GENERATOR_EXPO_SDK_VERSION = "~55.0.0";
+
 /**
- * Dependency versions pinned for Expo SDK ~52 + Expo Router v4.
+ * Dependency versions pinned for Expo SDK 55 + Expo Router.
  * Consumers should run `npx expo install --fix` if Expo reports mismatches.
  */
 export const EXPO_DEPENDENCIES: Record<string, string> = {
-  expo: "~52.0.0",
-  "expo-constants": "~17.0.0",
-  "expo-linking": "~7.0.0",
-  "expo-router": "~4.0.0",
-  "expo-status-bar": "~2.0.0",
-  react: "18.3.1",
-  "react-dom": "18.3.1",
-  "react-native": "0.76.9",
-  "react-native-safe-area-context": "4.12.0",
-  "react-native-screens": "~4.4.0",
+  expo: GENERATOR_EXPO_SDK_VERSION,
+  "expo-constants": "~55.0.0",
+  "expo-linking": "~55.0.0",
+  "expo-router": "~55.0.0",
+  "expo-status-bar": "~55.0.0",
+  react: GENERATOR_REACT_VERSION,
+  "react-dom": GENERATOR_REACT_VERSION,
+  "react-native": GENERATOR_REACT_NATIVE_VERSION,
+  "react-native-safe-area-context": "~5.8.0",
+  "react-native-screens": "~4.25.0",
 };
 
 export const EXPO_DEV_DEPENDENCIES: Record<string, string> = {
-  typescript: "~5.6.3",
-  "@types/react": "~18.3.12",
+  typescript: "~6.0.3",
+  "@types/react": "~19.2.15",
   eslint: "^9.18.0",
-  "eslint-config-expo": "~8.0.1",
+  "eslint-config-expo": "~55.0.0",
   prettier: "^3.4.2",
 };
 
 const NAVIGATION_DEPENDENCIES: Record<string, string> = {
   "@react-navigation/native": "^7.0.14",
   "@react-navigation/native-stack": "^7.3.31",
-  "react-native-gesture-handler": "~2.20.2",
+  "react-native-gesture-handler": "~2.31.2",
 };
 
 export function mergeDependencyRecords(...parts: Record<string, string>[]) {
@@ -41,25 +46,25 @@ export function mergeDependencyRecords(...parts: Record<string, string>[]) {
 
 /** React Native CLI (no Expo SDK). */
 export const CLI_DEPENDENCIES: Record<string, string> = {
-  react: "18.3.1",
-  "react-native": "0.76.9",
-  "react-native-safe-area-context": "4.12.0",
-  "react-native-screens": "~4.4.0",
+  react: GENERATOR_REACT_VERSION,
+  "react-native": GENERATOR_REACT_NATIVE_VERSION,
+  "react-native-safe-area-context": "~5.8.0",
+  "react-native-screens": "~4.25.0",
 };
 
 export const CLI_DEV_DEPENDENCIES: Record<string, string> = {
-  typescript: "~5.6.3",
-  "@types/react": "~18.3.12",
-  "@react-native/babel-preset": "0.76.9",
-  "@react-native/metro-config": "0.76.9",
-  "@react-native/typescript-config": "0.76.9",
+  typescript: "~6.0.3",
+  "@types/react": "~19.2.15",
+  "@react-native/babel-preset": GENERATOR_REACT_NATIVE_VERSION,
+  "@react-native/metro-config": GENERATOR_REACT_NATIVE_VERSION,
+  "@react-native/typescript-config": GENERATOR_REACT_NATIVE_VERSION,
   prettier: "^3.4.2",
 };
 
 function applyFeatureDependencies(
   deps: Record<string, string>,
   config: GenerationConfig,
-  runtime: GenerationConfig["runtime"]
+  runtime: GenerationConfig["runtime"],
 ) {
   const f = config.features;
 
@@ -84,7 +89,7 @@ function applyFeatureDependencies(
   if (f.i18n) {
     if (runtime === "expo") {
       Object.assign(deps, {
-        "expo-localization": "~16.1.10",
+        "expo-localization": "~55.0.0",
         i18next: "^25.0.12",
         "react-i18next": "^15.7.8",
       });
@@ -96,7 +101,8 @@ function applyFeatureDependencies(
       });
     }
   }
-  if (f.reanimated) Object.assign(deps, { "react-native-reanimated": "~3.16.7" });
+  if (f.reanimated)
+    Object.assign(deps, { "react-native-reanimated": "~4.3.1" });
 
   if (f.styling === "nativewind") {
     Object.assign(deps, {

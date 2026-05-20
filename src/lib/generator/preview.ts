@@ -1,5 +1,6 @@
 import type { GenerationConfig } from "./types";
 import { buildGeneratedFileList } from "./codegen";
+import { buildInstallSnippet } from "./install-commands";
 
 export type PreviewTreeNode = {
   name: string;
@@ -17,17 +18,6 @@ export type ProjectPreview = {
   topLevelFolders: string[];
   installSnippet: string;
 };
-
-function installCmd(pm: GenerationConfig["packageManager"]): string {
-  switch (pm) {
-    case "yarn":
-      return "yarn";
-    case "pnpm":
-      return "pnpm install";
-    default:
-      return "npm install";
-  }
-}
 
 export function buildPreviewTree(paths: string[]): PreviewTreeNode[] {
   const root: PreviewTreeNode = { name: "", path: "", children: [] };
@@ -106,14 +96,6 @@ export function getProjectPreview(config: GenerationConfig): ProjectPreview {
     ),
   ].sort();
 
-  const startCmd =
-    config.runtime === "expo" ? "npx expo start" : "npm run start";
-
-  const nativeNote =
-    config.runtime === "rn-cli"
-      ? "\n./scripts/bootstrap-native.sh  # first time only\n"
-      : "";
-
   return {
     slug: config.slug,
     runtime: config.runtime,
@@ -122,6 +104,6 @@ export function getProjectPreview(config: GenerationConfig): ProjectPreview {
     fileCount: paths.length,
     tree,
     topLevelFolders,
-    installSnippet: `cd ${config.slug}\n${installCmd(config.packageManager)}${nativeNote}${startCmd}`,
+    installSnippet: buildInstallSnippet(config),
   };
 }
