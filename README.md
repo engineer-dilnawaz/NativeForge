@@ -2,6 +2,8 @@
 
 **Expo & React Native project generator** — configure a production-ready TypeScript starter in minutes, preview the file tree and source, then download a runnable ZIP.
 
+**Live app:** [https://nativeforge.vercel.app](https://nativeforge.vercel.app/) — use the wizard in the browser, no clone required.
+
 The dashboard is a [Next.js](https://nextjs.org) app at the repository root. Generated projects target **Expo** or **React Native CLI**, with optional modules for navigation, state, networking, forms, storage, i18n, animations, and styling.
 
 ---
@@ -49,7 +51,7 @@ cp .env.example .env.local   # optional for local analytics
 yarn dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000), go to **Wizard**, configure your app, and download a ZIP.
+Open [http://localhost:3000](http://localhost:3000) (or the [live site](https://nativeforge.vercel.app/)), go to **Wizard**, configure your app, and download a ZIP.
 
 | Script | Description |
 |--------|-------------|
@@ -93,7 +95,9 @@ supabase/migrations/20260520130000_analytics_environment.sql
 
 ## Deployment
 
-Deploy to [Vercel](https://vercel.com) from `main` with the same Supabase variables as production. Full checklist: [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md).
+**Production:** [https://nativeforge.vercel.app](https://nativeforge.vercel.app/) (Vercel, `main` branch).
+
+To deploy your own fork or update the existing project, use [Vercel](https://vercel.com) with the same Supabase variables as production. Full checklist: [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md).
 
 ```bash
 npx vercel login
@@ -102,7 +106,7 @@ chmod +x scripts/push-vercel-env.sh && ./scripts/push-vercel-env.sh
 npx vercel --prod
 ```
 
-After deploy, verify `/`, `/wizard`, and a test ZIP download. Vercel Analytics data appears in the project dashboard after you browse the live site.
+After deploy, verify `/`, `/wizard`, and a test ZIP download on the production URL (currently [nativeforge.vercel.app](https://nativeforge.vercel.app/)). Vercel Analytics data appears in the project dashboard after you browse the live site.
 
 ---
 
