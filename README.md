@@ -1,28 +1,145 @@
 # NativeForge
 
-Configurable Expo + TypeScript project generator. The dashboard is this Next.js app at the repo root.
+**Expo & React Native project generator** — configure a production-ready TypeScript starter in minutes, preview the file tree and source, then download a runnable ZIP.
 
-## Development
+The dashboard is a [Next.js](https://nextjs.org) app at the repository root. Generated projects target **Expo** or **React Native CLI**, with optional modules for navigation, state, networking, forms, storage, i18n, animations, and styling.
+
+---
+
+## Features
+
+| Area | Options |
+|------|---------|
+| **Runtime** | Expo, React Native CLI |
+| **Templates** | Blank, Todo, Auth |
+| **Architecture** | Feature-based, Atomic, MVC |
+| **Package manager** | npm, Yarn, pnpm |
+| **Modules** | React Navigation, Zustand, TanStack Query, Axios, React Hook Form + Zod, MMKV, i18n, Reanimated |
+| **Styling** | NativeWind or StyleSheet |
+| **Wizard UX** | Live folder preview, code preview, install snippets, architecture diagram |
+| **Output** | Validated config → server-side ZIP via `/api/generate` |
+
+---
+
+## Tech stack
+
+- **Framework:** Next.js 16, React 19, TypeScript
+- **UI:** Tailwind CSS 4, shadcn/ui, Base UI
+- **Generation:** Zod-validated wizard payload, JSZip, custom codegen under `src/lib/generator/`
+- **Analytics:** Supabase (product events) + [Vercel Analytics](https://vercel.com/docs/analytics) (page views on deploy)
+- **Deploy:** Vercel
+
+---
+
+## Prerequisites
+
+- **Node.js** 20+
+- **Yarn** 1.x (recommended; `yarn.lock` is the source of truth)
+- **Supabase** project (optional locally; required for analytics in deployed environments)
+
+---
+
+## Getting started
 
 ```bash
-npm install
-npm run dev
+git clone https://github.com/engineer-dilnawaz/NativeForge.git
+cd NativeForge
+yarn install
+cp .env.example .env.local   # optional for local analytics
+yarn dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to run the wizard and download generated ZIPs.
+Open [http://localhost:3000](http://localhost:3000), go to **Wizard**, configure your app, and download a ZIP.
 
-## Analytics (Supabase)
+| Script | Description |
+|--------|-------------|
+| `yarn dev` | Dev server (`localhost:3000`) |
+| `yarn build` | Production build |
+| `yarn start` | Serve production build |
+| `yarn lint` | ESLint |
 
-Copy `.env.example` to `.env.local`, run the SQL migration, and add your Supabase keys. See [docs/SUPABASE_ANALYTICS.md](docs/SUPABASE_ANALYTICS.md).
+---
 
-## Deploy (Vercel)
+## Environment variables
 
-Push `main` to GitHub, then import the repo on Vercel and add the same env vars as `.env.local`. Step-by-step: [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md). CLI helper: `chmod +x scripts/push-vercel-env.sh && ./scripts/push-vercel-env.sh` after `npx vercel login`.
+Copy [`.env.example`](.env.example) to `.env.local` and fill in values from the [Supabase dashboard](https://supabase.com/dashboard) → **Project Settings → API**.
 
-## Why it was ever under `web/`
+| Variable | Scope | Purpose |
+|----------|--------|---------|
+| `NEXT_PUBLIC_SUPABASE_URL` | Public | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Anon key (client-safe) |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Server only** | Inserts analytics rows; never expose to the browser |
+| `ANALYTICS_ENV` | Server | `development` \| `preview` \| `production` — omit on Vercel production (`VERCEL_ENV` is used automatically) |
 
-`create-next-app` failed when targeting the repo root because the folder name `NativeForge` is not a valid npm package name (no capital letters). A `web/` subfolder was used as a lowercase workaround. The app now lives at the root; `package.json` uses the name `nativeforge`.
+Vercel Analytics requires no extra env vars when the project is linked on Vercel and `<Analytics />` is in the root layout.
+
+---
+
+## Analytics
+
+Two layers, complementary purposes:
+
+1. **Supabase** — wizard funnel and product events (`page_view`, `wizard_open`, `project_generate`, `download_success`). Anonymous `session_id` in `localStorage`; rows tagged by `environment`. Setup: [docs/SUPABASE_ANALYTICS.md](docs/SUPABASE_ANALYTICS.md).
+2. **Vercel Analytics** — aggregate visitors and page views on production deployments (`@vercel/analytics` in `src/app/layout.tsx`).
+
+Apply SQL migrations before enabling Supabase analytics:
+
+```text
+supabase/migrations/20260520120000_analytics_events.sql
+supabase/migrations/20260520130000_analytics_environment.sql
+```
+
+---
+
+## Deployment
+
+Deploy to [Vercel](https://vercel.com) from `main` with the same Supabase variables as production. Full checklist: [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md).
+
+```bash
+npx vercel login
+npx vercel link
+chmod +x scripts/push-vercel-env.sh && ./scripts/push-vercel-env.sh
+npx vercel --prod
+```
+
+After deploy, verify `/`, `/wizard`, and a test ZIP download. Vercel Analytics data appears in the project dashboard after you browse the live site.
+
+---
+
+## Project structure
+
+```text
+src/
+├── app/                 # Routes, API (generate, analytics), layout
+├── components/          # Wizard UI, layout shell, analytics provider
+├── config/site.ts       # Brand color, site name, owner links
+└── lib/
+    ├── generator/       # Schema, codegen, ZIP assembly
+    ├── analytics/       # Supabase event recording
+    └── wizard/            # Wizard step metadata
+docs/                    # Deploy and analytics guides
+supabase/migrations/     # Analytics tables
+```
+
+Brand and metadata are centralized in [`src/config/site.ts`](src/config/site.ts) — update before a public launch.
+
+---
+
+## Documentation
+
+| Guide | Contents |
+|-------|----------|
+| [docs/SUPABASE_ANALYTICS.md](docs/SUPABASE_ANALYTICS.md) | Migrations, env, event schema, querying |
+| [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md) | Vercel import, env vars, verification |
+
+---
 
 ## License
 
-Private / MIT (set as needed).
+**Copyright © 2026 [Dilnawaz Khan](https://github.com/engineer-dilnawaz). All rights reserved.**
+
+NativeForge — the website, branding, UI, and source in this repository — is owned by Dilnawaz Khan. Nothing here is open source by default: you may not copy, modify, distribute, deploy, or reuse any part of this project without **prior written permission**.
+
+For licensing, collaboration, forks, or any other use, contact **[dilnawaz.khan.engineer@gmail.com](mailto:dilnawaz.khan.engineer@gmail.com)** before proceeding.
+
+Full terms: [LICENSE](LICENSE).
