@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -110,8 +110,15 @@ function ToolbarSelect({
 }
 
 export function CodePreviewModal({ open, filePath, content, onClose }: Props) {
-  const [themeId, setThemeId] = useState<CodeThemeId>(() => loadCodeTheme());
-  const [fontId, setFontId] = useState<CodeFontId>(() => loadCodeFont());
+  const [themeId, setThemeId] = useState<CodeThemeId>("vscDarkPlus");
+  const [fontId, setFontId] = useState<CodeFontId>("system");
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load editor prefs when modal opens
+    setThemeId(loadCodeTheme());
+    setFontId(loadCodeFont());
+  }, [open]);
   const [formatted, setFormatted] = useState<{
     key: string;
     code: string;

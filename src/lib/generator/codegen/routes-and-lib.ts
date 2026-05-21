@@ -24,7 +24,9 @@ export function buildProjectSourceFiles(
 ): Record<string, string> {
   const out: Record<string, string> = {};
 
-  Object.assign(out, buildEnvExample());
+  Object.assign(out, buildEnvExample(config));
+  Object.assign(out, buildEnvValidation(config));
+  Object.assign(out, buildSecureStoreHelper(config));
   Object.assign(out, buildI18nBundle(config));
   Object.assign(out, buildApiLayer(config));
   Object.assign(out, buildStorageLayer(config));
@@ -38,12 +40,59 @@ export function buildProjectSourceFiles(
   return out;
 }
 
-function buildEnvExample(): Record<string, string> {
+function buildEnvExample(config: GenerationConfig): Record<string, string> {
   const lines = [
     "## Copy to .env locally (not committed by default)",
     "EXPO_PUBLIC_API_URL=https://api.example.com",
   ];
+  if (config.features.envValidation) {
+    lines.push("", "## Validated in lib/env.ts when envValidation is enabled");
+  }
   return { ".env.example": lines.join("\n") + "\n" };
+}
+
+function buildEnvValidation(config: GenerationConfig): Record<string, string> {
+  if (!config.features.envValidation) return {};
+  return {
+    "lib/env.ts": `import { z } from 'zod';
+
+const envSchema = z.object({
+  EXPO_PUBLIC_API_URL: z.string().url().optional(),
+});
+
+export type AppEnv = z.infer<typeof envSchema>;
+
+export function getEnv(): AppEnv {
+  return envSchema.parse({
+    EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
+  });
+}
+`,
+  };
+}
+
+function buildSecureStoreHelper(config: GenerationConfig): Record<string, string> {
+  if (!config.features.secureStore || config.runtime !== "expo") return {};
+  return {
+    "lib/storage/secure-store.ts": `import * as SecureStore from 'expo-secure-store';
+
+export const secureKeys = {
+  authToken: 'authToken',
+} as const;
+
+export async function getSecureItem(key: string): Promise<string | null> {
+  return SecureStore.getItemAsync(key);
+}
+
+export async function setSecureItem(key: string, value: string): Promise<void> {
+  await SecureStore.setItemAsync(key, value);
+}
+
+export async function deleteSecureItem(key: string): Promise<void> {
+  await SecureStore.deleteItemAsync(key);
+}
+`,
+  };
 }
 
 function buildThemeFile(config: GenerationConfig): Record<string, string> {
@@ -149,16 +198,52 @@ export const storageKeys = {
 function buildAuthLayer(config: GenerationConfig): Record<string, string> {
   if (config.template !== "auth") return {};
 
-  const persist = config.features.mmkv;
+  const persistMmkv = config.features.mmkv;
+  const persistSecure =
+    config.features.secureStore && config.runtime === "expo" && !persistMmkv;
   const { sessionModule } = resolveLayoutPaths(config);
+
+  const persistImports = persistMmkv
+    ? `import { kv, storageKeys } from '@/lib/storage/mmkv';`
+    : persistSecure
+      ? `import {
+  deleteSecureItem,
+  getSecureItem,
+  secureKeys,
+  setSecureItem,
+} from '@/lib/storage/secure-store';`
+      : "";
+
+  const initialToken = persistMmkv
+    ? `(kv.getString(storageKeys.authToken) ?? null)`
+    : persistSecure
+      ? `null /* loaded in useEffect */`
+      : `null`;
+
+  const loadEffect = persistSecure
+    ? `
+  React.useEffect(() => {
+    void getSecureItem(secureKeys.authToken).then((t) => {
+      if (t) setToken(t);
+    });
+  }, []);`
+    : "";
+
+  const signInPersist = persistMmkv
+    ? `kv.set(storageKeys.authToken, t);`
+    : persistSecure
+      ? `void setSecureItem(secureKeys.authToken, t);`
+      : ``;
+
+  const signOutPersist = persistMmkv
+    ? `kv.delete(storageKeys.authToken);`
+    : persistSecure
+      ? `void deleteSecureItem(secureKeys.authToken);`
+      : ``;
 
   return {
     [sessionModule]: `import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-${
-  persist
-    ? `import { kv, storageKeys } from '@/lib/storage/mmkv';`
-    : ""
-}
+${persistImports}
 
 type SessionCtx = {
   token: string | null;
@@ -168,31 +253,20 @@ type SessionCtx = {
 
 const Ctx = createContext<SessionCtx | undefined>(undefined);
 
-const initialToken = ${
-  persist
-    ? `(kv.getString(storageKeys.authToken) ?? null)`
-    : `null`
-};
+const initialToken = ${initialToken};
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(initialToken);
+${loadEffect}
 
   const signIn = useCallback((t: string) => {
     setToken(t);
-    ${
-      persist
-        ? `kv.set(storageKeys.authToken, t);`
-        : ``
-    }
+    ${signInPersist}
   }, []);
 
   const signOut = useCallback(() => {
     setToken(null);
-    ${
-      persist
-        ? `kv.delete(storageKeys.authToken);`
-        : ``
-    }
+    ${signOutPersist}
   }, []);
 
   const value = useMemo(
@@ -346,9 +420,109 @@ function buildScreens(config: GenerationConfig): Record<string, string> {
       return buildTodoScreens(config, nw);
     case "auth":
       return buildAuthScreens(config, nw);
+    case "tabs":
+      return buildTabsScreens(config, nw);
     default:
       return {};
   }
+}
+
+function buildTabsScreens(
+  config: GenerationConfig,
+  nw: boolean,
+): Record<string, string> {
+  const title = config.displayName ?? config.projectName;
+  const tabLayout = `import { Tabs } from 'expo-router';
+
+export default function TabLayout() {
+  return (
+    <Tabs screenOptions={{ headerShown: true }}>
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
+    </Tabs>
+  );
+}
+`;
+
+  const homeNw = `import { Text, View } from 'react-native';
+
+export default function HomeTab() {
+  return (
+    <View className="flex-1 items-center justify-center gap-2 bg-white px-6 dark:bg-neutral-950">
+      <Text className="text-xl font-semibold text-neutral-900 dark:text-white">${title}</Text>
+      <Text className="text-sm text-neutral-600 dark:text-neutral-300">
+        Expo Router tabs · NativeForge
+      </Text>
+    </View>
+  );
+}
+`;
+
+  const exploreNw = `import { Text, View } from 'react-native';
+
+export default function ExploreTab() {
+  return (
+    <View className="flex-1 items-center justify-center bg-white px-6 dark:bg-neutral-950">
+      <Text className="text-base text-neutral-700 dark:text-neutral-200">
+        Second tab — add settings, profile, or more stacks here.
+      </Text>
+    </View>
+  );
+}
+`;
+
+  const paletteImport =
+    config.features.styling === "nativewind"
+      ? ""
+      : `import { palette } from '@/constants/theme';`;
+
+  const homeSs = `import { StyleSheet, Text, View } from 'react-native';
+${paletteImport}
+
+export default function HomeTab() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>${title}</Text>
+      <Text style={styles.sub}>Expo Router tabs · NativeForge</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24, backgroundColor: palette.background },
+  title: { fontSize: 22, fontWeight: '700', color: palette.foreground },
+  sub: { fontSize: 14, color: palette.muted },
+});
+`;
+
+  const exploreSs = `import { StyleSheet, Text, View } from 'react-native';
+${paletteImport}
+
+export default function ExploreTab() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.text}>Second tab — add settings or profile here.</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: palette.background },
+  text: { fontSize: 16, color: palette.foreground },
+});
+`;
+
+  return {
+    "app/(tabs)/_layout.tsx": tabLayout,
+    "app/(tabs)/index.tsx": nw ? homeNw : homeSs,
+    "app/(tabs)/explore.tsx": nw ? exploreNw : exploreSs,
+    "app/index.tsx": `import { Redirect } from 'expo-router';
+
+export default function Index() {
+  return <Redirect href="/(tabs)" />;
+}
+`,
+  };
 }
 
 function buildBlankScreens(

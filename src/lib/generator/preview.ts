@@ -1,5 +1,5 @@
 import type { GenerationConfig } from "./types";
-import { buildGeneratedFileList } from "./codegen";
+import { buildGeneratedFileListSync } from "./codegen";
 import { buildInstallSnippet } from "./install-commands";
 
 export type PreviewTreeNode = {
@@ -57,7 +57,7 @@ export function getGeneratedTextFileContents(
   config: GenerationConfig,
 ): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const file of buildGeneratedFileList(config)) {
+  for (const file of buildGeneratedFileListSync(config)) {
     if (file.kind === "text") {
       out[file.path] = file.content;
     }
@@ -81,7 +81,7 @@ export function getCliNativePreviewPaths(slug: string): string[] {
 }
 
 export function getProjectPreview(config: GenerationConfig): ProjectPreview {
-  const generated = buildGeneratedFileList(config).map(
+  const generated = buildGeneratedFileListSync(config).map(
     (f) => `${config.slug}/${f.path}`,
   );
   const native =

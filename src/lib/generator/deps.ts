@@ -110,6 +110,26 @@ function applyFeatureDependencies(
       tailwindcss: "^3.4.17",
     });
   }
+
+  if (f.secureStore) {
+    if (runtime === "expo") {
+      Object.assign(deps, { "expo-secure-store": "~55.0.0" });
+    }
+  }
+
+  if (f.flashList) {
+    Object.assign(deps, { "@shopify/flash-list": "^2.2.0" });
+  }
+
+  if (f.envValidation && !f.rhfAndZod) {
+    Object.assign(deps, { zod: "^3.23.8" });
+  }
+
+  if (config.template === "tabs" && runtime === "expo") {
+    Object.assign(deps, {
+      "@react-navigation/bottom-tabs": "^7.3.31",
+    });
+  }
 }
 
 export function buildExpoPackageJsonDeps(config: GenerationConfig) {

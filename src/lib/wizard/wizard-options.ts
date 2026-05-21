@@ -5,9 +5,11 @@ import {
   FileCode2,
   FormInput,
   Globe,
+  LayoutGrid,
   LayoutTemplate,
   ListTodo,
   Palette,
+  Settings2,
   Shield,
   Smartphone,
   Sparkles,
@@ -131,6 +133,16 @@ export const TEMPLATE_OPTIONS: Record<TemplateId, OptionMeta> = {
       "Session state placeholder",
     ],
     consequence: "Adds auth screens and session context scaffold",
+  },
+  tabs: {
+    title: "Tab shell",
+    icon: LayoutGrid,
+    bullets: [
+      "Expo Router (tabs) layout",
+      "Home + Explore tabs",
+      "Production-style navigation",
+    ],
+    consequence: "Adds app/(tabs)/ with tab navigator (Expo only)",
   },
 };
 
@@ -298,6 +310,39 @@ export const PACKAGE_TILES: PackageTileMeta[] = [
     icon: Globe,
     consequence: "Adds locales/, i18n config, and provider",
   },
+  {
+    key: "devToolkit",
+    label: "Dev toolkit",
+    shortLabel: "Toolkit",
+    category: "ui",
+    icon: Settings2,
+    wide: true,
+    consequence: "CI workflow, Jest sample, VS Code settings, AGENTS.md",
+  },
+  {
+    key: "secureStore",
+    label: "SecureStore",
+    shortLabel: "Secure",
+    category: "data",
+    icon: Shield,
+    consequence: "expo-secure-store helper for auth tokens (Expo)",
+  },
+  {
+    key: "flashList",
+    label: "FlashList",
+    shortLabel: "Lists",
+    category: "ui",
+    icon: Zap,
+    consequence: "@shopify/flash-list for performant lists",
+  },
+  {
+    key: "envValidation",
+    label: "Env validation",
+    shortLabel: "Env",
+    category: "forms",
+    icon: FormInput,
+    consequence: "Zod-validated EXPO_PUBLIC_* env in lib/env.ts",
+  },
 ];
 
 export const PACKAGE_PRESETS = {
@@ -315,6 +360,10 @@ export const PACKAGE_PRESETS = {
       i18n: false,
       reanimated: false,
       styling: "stylesheet" as StylingChoice,
+      devToolkit: false,
+      secureStore: false,
+      flashList: false,
+      envValidation: false,
     },
   },
   production: {
@@ -331,6 +380,10 @@ export const PACKAGE_PRESETS = {
       i18n: true,
       reanimated: false,
       styling: "stylesheet" as StylingChoice,
+      devToolkit: true,
+      secureStore: false,
+      flashList: true,
+      envValidation: true,
     },
   },
   minimal: {
@@ -347,6 +400,10 @@ export const PACKAGE_PRESETS = {
       i18n: false,
       reanimated: false,
       styling: "stylesheet" as StylingChoice,
+      devToolkit: false,
+      secureStore: false,
+      flashList: false,
+      envValidation: false,
     },
   },
 } as const;
@@ -377,5 +434,5 @@ export const STEP_DESCRIPTIONS: Record<number, string> = {
   2: "Toggle packages and styling — the preview updates live.",
   3: "Choose how folders and modules are organized in the ZIP.",
   4: "Review the slug, install command, and file tree before download.",
-  5: "Your ZIP should be in your downloads folder.",
+  5: "Follow the checklist to run your app in the first 15 minutes.",
 };

@@ -2,7 +2,7 @@ export type PackageManager = "npm" | "yarn" | "pnpm";
 
 export type AppRuntime = "expo" | "rn-cli";
 
-export type TemplateId = "blank" | "todo" | "auth";
+export type TemplateId = "blank" | "todo" | "auth" | "tabs";
 
 export type ArchitectureId = "feature-based" | "atomic" | "mvc";
 
@@ -18,11 +18,17 @@ export interface FeatureSelection {
   i18n: boolean;
   reanimated: boolean;
   styling: StylingChoice;
+  devToolkit: boolean;
+  secureStore: boolean;
+  flashList: boolean;
+  envValidation: boolean;
 }
 
 export interface WizardPayload {
   projectName: string;
   displayName?: string;
+  iosBundleId?: string;
+  androidPackage?: string;
   packageManager: PackageManager;
   runtime: AppRuntime;
   template: TemplateId;

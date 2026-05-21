@@ -3,6 +3,10 @@ export const ANALYTICS_EVENT_TYPES = [
   "wizard_open",
   "project_generate",
   "download_success",
+  "config_shared",
+  "config_imported",
+  "config_exported",
+  "config_restored",
 ] as const;
 
 export type AnalyticsEventType = (typeof ANALYTICS_EVENT_TYPES)[number];

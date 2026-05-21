@@ -149,7 +149,7 @@ export function resolveLayoutPaths(config: GenerationConfig): LayoutPaths {
 
 export function expoTailwindContentGlobs(config: GenerationConfig): string[] {
   const arch = config.architecture;
-  const base = ["'./app/**/*.{js,jsx,ts,tsx}'"];
+  const base = ["'./app/**/*.{js,jsx,ts,tsx}'", "'./app/(tabs)/**/*.{js,jsx,ts,tsx}'"];
   if (arch === "feature-based") {
     return [
       ...base,

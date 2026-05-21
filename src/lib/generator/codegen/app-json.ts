@@ -1,8 +1,10 @@
 import type { GenerationConfig } from "../types";
+import { defaultBundleIds } from "../normalize";
 
 export function buildAppJson(config: GenerationConfig): string {
-  const iosId = safeBundleId(config.slug, "ios");
-  const androidId = safeBundleId(config.slug, "android");
+  const defaults = defaultBundleIds(config.slug);
+  const iosId = config.iosBundleId ?? defaults.iosBundleId;
+  const androidId = config.androidPackage ?? defaults.androidPackage;
   const body = {
     expo: {
       name: config.displayName ?? config.projectName,
@@ -39,9 +41,4 @@ export function buildAppJson(config: GenerationConfig): string {
   };
 
   return JSON.stringify(body, null, 2) + "\n";
-}
-
-function safeBundleId(slug: string, platform: string): string {
-  const sanitized = slug.replace(/[^a-z0-9_]/gi, "").toLowerCase() || "app";
-  return `dev.nativeforge.generated.${sanitized}.${platform}`;
 }

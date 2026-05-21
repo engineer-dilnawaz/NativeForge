@@ -4,7 +4,7 @@ import type { GenerationConfig } from "./types";
 import { buildGeneratedFileList } from "./codegen";
 
 export async function generateProjectZip(config: GenerationConfig): Promise<Buffer> {
-  const files = buildGeneratedFileList(config);
+  const files = await buildGeneratedFileList(config);
   const zip = new JSZip();
   const folder = zip.folder(config.slug);
   if (!folder) throw new Error("Could not create zip folder");
@@ -20,8 +20,11 @@ export async function generateProjectZip(config: GenerationConfig): Promise<Buff
   });
 }
 
-export function listGeneratedPaths(config: GenerationConfig): string[] {
-  return buildGeneratedFileList(config)
+export async function listGeneratedPaths(
+  config: GenerationConfig,
+): Promise<string[]> {
+  const files = await buildGeneratedFileList(config);
+  return files
     .map((f) => `${config.slug}/${f.path}`)
     .sort((a, b) => a.localeCompare(b));
 }

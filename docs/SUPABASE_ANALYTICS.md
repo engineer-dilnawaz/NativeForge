@@ -8,6 +8,10 @@ NativeForge records anonymous usage events in Supabase:
 | `wizard_open` | First visit to `/wizard` in a browser session |
 | `project_generate` | User clicks **Download ZIP** (config snapshot) |
 | `download_success` | Server successfully built and returned the ZIP |
+| `config_shared` | User copied a shareable wizard URL |
+| `config_imported` | User imported `nativeforge.config.json` |
+| `config_exported` | User exported config JSON |
+| `config_restored` | User resumed draft or a recent config |
 
 Visitors get a random `session_id` in `localStorage` (`nf_analytics_session`). No login required.
 
@@ -24,6 +28,7 @@ In **SQL Editor**, paste and run:
 
 1. `supabase/migrations/20260520120000_analytics_events.sql`
 2. `supabase/migrations/20260520130000_analytics_environment.sql`
+3. `supabase/migrations/20260521120000_analytics_config_events.sql` (config share/restore events)
 
 Or with the CLI: `supabase link` then `supabase db push`.
 

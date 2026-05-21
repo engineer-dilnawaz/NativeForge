@@ -18,8 +18,10 @@ The dashboard is a [Next.js](https://nextjs.org) app at the repository root. Gen
 | **Package manager** | npm, Yarn, pnpm |
 | **Modules** | React Navigation, Zustand, TanStack Query, Axios, React Hook Form + Zod, MMKV, i18n, Reanimated |
 | **Styling** | NativeWind or StyleSheet |
-| **Wizard UX** | Live folder preview, code preview, install snippets, architecture diagram |
-| **Output** | Validated config → server-side ZIP via `/api/generate` |
+| **Wizard UX** | Live folder preview, code preview, install snippets, architecture diagram, draft restore, share URL, config JSON import/export |
+| **DX extras** | Dev toolkit (CI, Jest, VS Code), compatibility hints, post-download checklist, optional SecureStore / FlashList / env validation |
+| **Templates** | Blank, Todo, Auth, **Tabs** (Expo Router) |
+| **Output** | Validated config → server-side ZIP via `/api/generate` or `yarn generate` CLI |
 
 ---
 
@@ -59,6 +61,7 @@ Open [http://localhost:3000](http://localhost:3000) (or the [live site](https://
 | `yarn build` | Production build |
 | `yarn start` | Serve production build |
 | `yarn lint` | ESLint |
+| `yarn generate` | Build ZIP from `nativeforge.config.json` (needs `yarn dev` or production URL) |
 
 ---
 
@@ -135,6 +138,7 @@ Brand and metadata are centralized in [`src/config/site.ts`](src/config/site.ts)
 |-------|----------|
 | [docs/SUPABASE_ANALYTICS.md](docs/SUPABASE_ANALYTICS.md) | Migrations, env, event schema, querying |
 | [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md) | Vercel import, env vars, verification |
+| [docs/COMPOSE.md](docs/COMPOSE.md) | Compose vs codegen (upstream templates + post-install scripts) |
 
 ---
 
